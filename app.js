@@ -65,6 +65,41 @@
     for (let i = 0; i < page.rotation; i++) c = Scanner.rotate90(c);
     page.rendered = c;
     page.thumb = makeThumb(c);
+    startOcr(page);
+  }
+
+  /* ---------- Texterkennung im Hintergrund (für durchsuchbares PDF) ---------- */
+  function startOcr(page) {
+    if (!window.Ocr) return;
+    const token = {};
+    page.ocrToken = token; page.words = null; page.ocrState = 'run';
+    updateOcrStatus();
+    Ocr.recognize(page.rendered).then((r) => {
+      if (page.ocrToken !== token) return;
+      page.words = r.words; page.ocrState = 'done';
+      updateOcrStatus();
+    }).catch((e) => {
+      console.warn('Texterkennung', e);
+      if (page.ocrToken !== token) return;
+      page.ocrState = 'fail';
+      updateOcrStatus();
+    });
+  }
+  const ocrPending = () => pages.filter((p) => p.ocrState === 'run').length;
+  function updateOcrStatus() {
+    const el = $('pdf-ocr');
+    if (!el || !$('dlg-pdf').open) return;
+    const open = ocrPending();
+    if (open) {
+      el.textContent = `🔎 Text wird erkannt … noch ${open} ${open === 1 ? 'Seite' : 'Seiten'}`;
+      $('pdf-go').disabled = true;
+      $('pdf-skip').hidden = false;
+    } else {
+      const ok = pages.filter((p) => p.ocrState === 'done').length;
+      el.textContent = ok === pages.length ? '✅ Text erkannt – das PDF ist durchsuchbar' : '⚠️ Texterkennung teilweise fehlgeschlagen – PDF ohne Suchtext';
+      $('pdf-go').disabled = false;
+      $('pdf-skip').hidden = true;
+    }
   }
 
   async function ensureCv() {
@@ -128,6 +163,176 @@
   }
 
   $('in-camera').addEventListener('change', (e) => { onFiles([...e.target.files], true); e.target.value = ''; });
+
+  /* ---------- Live-Scanner mit automatischem Auslöser ---------- */
+  const live = {
+    stream: null, track: null, timer: null, auto: true, armed: true,
+    history: [], lastCorners: null, capturedAt: null, busy: false, added: 0, torch: false,
+  };
+  const STABLE_FRAMES = 5;        // so viele ruhige Erkennungen hintereinander (~1,2 s) → auslösen
+  const LIVE_W = 400;             // Arbeitsbreite für die Erkennung im Livebild
+
+  $('btn-shutter').addEventListener('click', () => {
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.isSecureContext) openLive();
+    else $('in-camera').click();       // ohne Live-Kamera: normale Kamera-App
+  });
+
+  async function openLive() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } },
+      });
+      live.stream = stream; live.track = stream.getVideoTracks()[0];
+      const v = $('live-video');
+      v.srcObject = stream;
+      await v.play().catch(() => {});
+      const caps = live.track.getCapabilities ? live.track.getCapabilities() : {};
+      $('live-torch').hidden = !caps.torch;
+      live.history = []; live.armed = true; live.added = 0; live.capturedAt = null;
+      updateLiveCount();
+      show('live');
+      ensureCv().then(() => busy(false));
+      live.timer = setInterval(liveTick, 240);
+    } catch (e) {
+      console.warn('Live-Kamera nicht verfügbar', e);
+      toast('Kamera nicht verfügbar – normale Kamera-App');
+      $('in-camera').click();
+    }
+  }
+
+  function closeLive() {
+    clearInterval(live.timer); live.timer = null;
+    if (live.stream) live.stream.getTracks().forEach((t) => t.stop());
+    live.stream = null; live.track = null;
+    $('live-video').srcObject = null;
+    show('home');
+  }
+
+  function updateLiveCount() {
+    $('live-count').textContent = live.added ? `Fertig (${pages.length})` : 'Fertig';
+  }
+
+  const frameCanvas = document.createElement('canvas');
+  function liveTick() {
+    const v = $('live-video');
+    if (!v.videoWidth || live.busy || !Scanner.cvReady()) return;
+    const k = LIVE_W / v.videoWidth;
+    frameCanvas.width = LIVE_W; frameCanvas.height = Math.round(v.videoHeight * k);
+    frameCanvas.getContext('2d').drawImage(v, 0, 0, frameCanvas.width, frameCanvas.height);
+    const c = Scanner.detect(frameCanvas);
+    const diag = Math.hypot(frameCanvas.width, frameCanvas.height);
+    drawLive(c, frameCanvas.width, frameCanvas.height);
+
+    // Nach einer Aufnahme erst wieder scharf schalten, wenn sich das Bild deutlich geändert hat (nächste Seite)
+    if (!live.armed) {
+      if (!c || (live.capturedAt && maxShift(c, live.capturedAt) > 0.1 * diag)) live.armed = true, live.history = [];
+      setRing(0);
+      $('live-hint').textContent = live.armed ? 'Nächste Seite hinlegen …' : '✓ Aufgenommen – nächste Seite hinlegen';
+      return;
+    }
+    if (!c) { live.history = []; setRing(0); $('live-hint').textContent = 'Kein Blatt erkannt – näher ran oder dunkler Untergrund'; return; }
+    const area = Scanner.polygonArea(c) / (frameCanvas.width * frameCanvas.height);
+    if (area < 0.2) { live.history = []; setRing(0); $('live-hint').textContent = 'Näher ran – Blatt soll das Bild füllen'; return; }
+    // Liegt eine Ecke am Bildrand, ist das Blatt angeschnitten → nicht automatisch auslösen
+    const mx = frameCanvas.width * 0.012, my = frameCanvas.height * 0.012;
+    if (c.some((p) => p.x < mx || p.y < my || p.x > frameCanvas.width - mx || p.y > frameCanvas.height - my)) {
+      live.history = []; setRing(0); $('live-hint').textContent = 'Ganzes Blatt ins Bild – etwas weiter weg'; return;
+    }
+
+    const prev = live.history[live.history.length - 1];
+    if (prev && maxShift(c, prev) > 0.02 * diag) live.history = [];
+    live.history.push(c);
+    const progress = Math.min(1, live.history.length / STABLE_FRAMES);
+    setRing(live.auto ? progress : 0);
+    $('live-hint').textContent = live.auto ? 'Ruhig halten …' : 'Blatt erkannt – auslösen';
+    if (live.auto && live.history.length >= STABLE_FRAMES) liveCapture(c, frameCanvas.width);
+  }
+
+  function maxShift(a, b) {
+    return Math.max(...a.map((p, i) => Math.hypot(p.x - b[i].x, p.y - b[i].y)));
+  }
+  function setRing(f) { $('live-ring').style.strokeDashoffset = String(226 * (1 - f)); }
+
+  function drawLive(c, w, h) {
+    const svg = $('live-overlay');
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');    // passt zu object-fit: contain
+    svg.innerHTML = c ? `<polygon class="${live.history.length >= 3 ? 'locked' : ''}" points="${c.map((p) => `${p.x},${p.y}`).join(' ')}"/>` : '';
+  }
+
+  async function grabPhoto() {
+    // Android/Chrome: echtes Foto in voller Auflösung; sonst ein Bild aus dem Video
+    if (window.ImageCapture && live.track) {
+      try {
+        const blob = await new ImageCapture(live.track).takePhoto();
+        return await fileToCanvas(blob);
+      } catch (e) { console.warn('takePhoto', e); }
+    }
+    const v = $('live-video');
+    const k = Math.min(1, MAX_INPUT / Math.max(v.videoWidth, v.videoHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    return c;
+  }
+
+  async function liveCapture(liveCorners, liveW) {
+    if (live.busy) return;
+    live.busy = true;
+    const f = $('live-flash');
+    f.classList.add('on'); setTimeout(() => f.classList.remove('on'), 60);
+    if (navigator.vibrate) navigator.vibrate(40);
+    $('live-hint').textContent = 'Seite wird verarbeitet …';
+    await nextFrame();
+    try {
+      const original = await grabPhoto();
+      let corners = Scanner.detect(original);
+      if (!corners && liveCorners) {
+        const s = original.width / liveW;
+        corners = liveCorners.map((p) => ({ x: p.x * s, y: p.y * s }));
+      }
+      if (!corners) {
+        // nichts erkannt (nur bei Handauslösung möglich): Ecken von Hand setzen
+        closeLive();
+        editing = { original, corners: Scanner.defaultCorners(original.width, original.height), pageId: null };
+        $('edit-hint').textContent = 'Keine Ränder gefunden. Ziehe die Ecken auf die Blattkanten.';
+        show('edit');
+        return;
+      }
+      await addPage(original, corners);
+      live.added++;
+      live.capturedAt = liveCorners;
+      live.armed = false; live.history = [];
+      updateLiveCount();
+      toast(`Seite ${pages.length} ✓`);
+    } catch (e) {
+      console.error(e);
+      toast('Fehler: ' + e.message);
+    } finally {
+      live.busy = false;
+    }
+  }
+
+  $('live-shutter').addEventListener('click', () => {
+    const c = live.history[live.history.length - 1] || null;
+    liveCapture(c, LIVE_W);
+  });
+  $('live-auto').addEventListener('click', () => {
+    live.auto = !live.auto;
+    $('live-auto').classList.toggle('on', live.auto);
+    $('live-auto').setAttribute('aria-pressed', String(live.auto));
+    $('live-auto').textContent = live.auto ? '⚡ Automatisch' : '✋ Von Hand';
+    live.history = [];
+  });
+  $('live-torch').addEventListener('click', async () => {
+    live.torch = !live.torch;
+    try { await live.track.applyConstraints({ advanced: [{ torch: live.torch }] }); } catch { live.torch = false; }
+  });
+  $('live-close').addEventListener('click', closeLive);
+  $('live-done').addEventListener('click', closeLive);
+  $('live-app').addEventListener('click', () => { closeLive(); $('in-camera').click(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && live.stream) closeLive(); });
   $('in-gallery').addEventListener('change', (e) => { const f = [...e.target.files]; onFiles(f, f.length === 1); e.target.value = ''; });
 
   /* ---------- Seitenliste ---------- */
@@ -318,6 +523,29 @@
     return `Scan_${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}`;
   }
 
+  // Unsichtbarer Text genau über den erkannten Wörtern: Das PDF sieht aus wie der Scan,
+  // man kann aber darin suchen, Text markieren und kopieren.
+  function toPdfText(s) {
+    return s.replace(/[„“”«»]/g, '"').replace(/[‚‘’‹›]/g, "'").replace(/[–—]/g, '-').replace(/…/g, '...')
+      .replace(/[^\x20-\x7E\xA0-\xFF€]/g, '');
+  }
+  function addTextLayer(doc, words, ox, oy, k) {
+    doc.setFont('helvetica', 'normal');
+    for (const w of words) {
+      const txt = toPdfText(w.text);
+      if (!txt) continue;
+      const hMm = (w.y1 - w.y0) * k, wMm = (w.x1 - w.x0) * k;
+      if (hMm <= 0 || wMm <= 0) continue;
+      doc.setFontSize(Math.max(2, hMm / 0.3528));       // mm → Punkt
+      const natural = doc.getTextWidth(txt);
+      doc.text(txt, ox + w.x0 * k, oy + w.y1 * k, {
+        renderingMode: 'invisible',
+        baseline: 'bottom',
+        horizontalScale: natural > 0 ? wMm / natural : 1,
+      });
+    }
+  }
+
   function buildPdf() {
     const { jsPDF } = window.jspdf;
     let doc = null;
@@ -330,7 +558,9 @@
       const k = Math.min(pw / c.width, ph / c.height);
       const w = c.width * k, h = c.height * k;
       const jpg = c.toDataURL('image/jpeg', 0.88);
-      doc.addImage(jpg, 'JPEG', (pw - w) / 2, (ph - h) / 2, w, h, undefined, 'FAST');
+      const ox = (pw - w) / 2, oy = (ph - h) / 2;
+      doc.addImage(jpg, 'JPEG', ox, oy, w, h, undefined, 'FAST');
+      if (p.words && p.words.length) addTextLayer(doc, p.words, ox, oy, k);
     }
     doc.setProperties({ title: 'POSTFIX Scan', creator: 'POSTFIX' });
     return doc.output('blob');
@@ -345,6 +575,12 @@
       : 'Teilen ist hier nicht möglich. Das PDF landet im Ordner <b>Downloads</b>.';
     $('pdf-go').textContent = canShareFiles ? 'Teilen → OneDrive' : 'Herunterladen';
     $('dlg-pdf').showModal();
+    updateOcrStatus();
+  });
+  // Nicht auf die Texterkennung warten: PDF ohne Suchtext
+  $('pdf-skip').addEventListener('click', () => {
+    pages.forEach((p) => { if (p.ocrState === 'run') { p.ocrToken = null; p.ocrState = 'fail'; } });
+    updateOcrStatus();
   });
 
   $('dlg-pdf').addEventListener('close', async () => {

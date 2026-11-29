@@ -1,7 +1,7 @@
 /* POSTFIX Service Worker: macht die App offline nutzbar. Bei jeder Änderung VERSION erhöhen. */
-const VERSION = 'postfix-0.5.0';
+const VERSION = 'postfix-0.7.0';
 const FILES = [
-  './', 'index.html', 'styles.css', 'app.js', 'scanner.js', 'manifest.webmanifest',
+  './', 'index.html', 'styles.css', 'app.js', 'scanner.js', 'ocr.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   'vendor/jspdf-4.2.1.umd.min.js', 'vendor/opencv-4.10.0.js',
 ];
@@ -14,7 +14,18 @@ self.addEventListener('activate', (e) => {
     .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
+// Erst Speicher, sonst Netz. Eigene Dateien, die nachgeladen werden (z. B. Texterkennung), werden mitgespeichert.
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request)));
+  const url = new URL(e.request.url);
+  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((hit) => {
+    if (hit) return hit;
+    return fetch(e.request).then((res) => {
+      if (res.ok && url.origin === self.location.origin) {
+        const copy = res.clone();
+        caches.open(VERSION).then((c) => c.put(e.request, copy));
+      }
+      return res;
+    });
+  }));
 });
