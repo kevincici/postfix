@@ -4,7 +4,8 @@
 (function () {
   'use strict';
 
-  const MAX_OUT = 2400;          // längste Kante der fertigen Seite (Pixel)
+  const MAX_OUT = 2339;          // längste Kante der fertigen Seite (A4 bei 200 dpi)
+  const TRIM = 0.012;            // schmalen Rand abschneiden, damit keine Tischkante sichtbar bleibt
   const DETECT_SIZE = 500;       // Arbeitsgröße für die Rand-Erkennung
   let cvPromise = null;
 
@@ -58,11 +59,19 @@
     return [{ x: dx, y: dy }, { x: w - dx, y: dy }, { x: w - dx, y: h - dy }, { x: dx, y: h - dy }];
   }
 
+  // Ausgabegröße: wie ein echter Scan mit 200 dpi. Ist das Blatt ungefähr A4,
+  // wird es genau auf A4 eingerastet (Perspektive verfälscht das Seitenverhältnis leicht).
+  const A4 = Math.SQRT2;          // 297 / 210
   function outputSize(c) {
-    let w = Math.max(dist(c[0], c[1]), dist(c[3], c[2]));
-    let h = Math.max(dist(c[0], c[3]), dist(c[1], c[2]));
-    const k = Math.min(1, MAX_OUT / Math.max(w, h));
-    return { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };
+    // Mittelwert der gegenüberliegenden Kanten (bei schräg fotografiertem Blatt ist eine Kante länger)
+    const w = (dist(c[0], c[1]) + dist(c[3], c[2])) / 2;
+    const h = (dist(c[0], c[3]) + dist(c[1], c[2])) / 2;
+    const portrait = h >= w;
+    const ratio = portrait ? h / w : w / h;
+    const a4 = Math.abs(ratio - A4) / A4 < 0.14;
+    const long = MAX_OUT;
+    const short = a4 ? Math.round(long / A4) : Math.round(long / ratio);
+    return portrait ? { w: short, h: long, a4 } : { w: long, h: short, a4 };
   }
 
   /* ---------- Rand-Erkennung ---------- */
@@ -156,7 +165,8 @@
       const cv = window.cv;
       const src = cv.imread(canvas), dst = new cv.Mat();
       const a = cv.matFromArray(4, 1, cv.CV_32FC2, c.flatMap((p) => [p.x, p.y]));
-      const b = cv.matFromArray(4, 1, cv.CV_32FC2, [0, 0, w, 0, w, h, 0, h]);
+      const mx = w * TRIM, my = h * TRIM;   // Viereck etwas größer abbilden = Rand abschneiden
+      const b = cv.matFromArray(4, 1, cv.CV_32FC2, [-mx, -my, w + mx, -my, w + mx, h + my, -mx, h + my]);
       const M = cv.getPerspectiveTransform(a, b);
       try {
         cv.warpPerspective(src, dst, M, new cv.Size(w, h), cv.INTER_LINEAR, cv.BORDER_REPLICATE, new cv.Scalar());
@@ -170,7 +180,8 @@
   // Reines JS: Homographie Ziel-Rechteck -> Quell-Viereck, Pixel für Pixel
   function warpJs(canvas, c, out) {
     const w = out.width, h = out.height;
-    const H = homography([[0, 0], [w, 0], [w, h], [0, h]], c.map((p) => [p.x, p.y]));
+    const mx = w * TRIM, my = h * TRIM;
+    const H = homography([[-mx, -my], [w + mx, -my], [w + mx, h + my], [-mx, h + my]], c.map((p) => [p.x, p.y]));
     const sctx = canvas.getContext('2d');
     const sd = sctx.getImageData(0, 0, canvas.width, canvas.height).data;
     const SW = canvas.width, SH = canvas.height;
@@ -212,8 +223,9 @@
   }
 
   /* ---------- Filter ---------- */
-  // "doc": Hintergrund aufhellen (Schatten weg), Farben bleiben
-  // "bw":  Graustufen mit kräftigem Kontrast
+  // "doc":   Scan in Farbe – weißes Papier, dunkle Schrift, farbige Logos bleiben (Standard)
+  // "bw":    Scan in Graustufen, noch kräftiger
+  // "color": Foto unverändert
   function applyFilter(canvas, mode) {
     if (mode === 'color' || !cvReady()) return canvas;
     const cv = window.cv;
@@ -225,26 +237,39 @@
       const rgba = t(cv.imread(canvas));
       const src = t(new cv.Mat());
       cv.cvtColor(rgba, src, cv.COLOR_RGBA2RGB);
-      // Hintergrund schätzen: verkleinern, Schrift wegdehnen, glätten, hochskalieren
+      // 1) Papierfarbe und Licht schätzen: verkleinern, Schrift "wegdehnen", glätten, hochskalieren.
+      //    Das ergibt ein Bild nur vom leeren Papier mit allen Schatten und Farbstichen.
       const small = t(new cv.Mat());
       const f = 0.125;
       cv.resize(src, small, new cv.Size(0, 0), f, f, cv.INTER_AREA);
-      cv.dilate(small, small, t(cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(5, 5))));
-      cv.medianBlur(small, small, 9);
+      // großer Kern: auch Logos und fette Überschriften gelten nicht als "Papier"
+      cv.dilate(small, small, t(cv.getStructuringElement(cv.MORPH_ELLIPSE, new cv.Size(21, 21))));
+      cv.medianBlur(small, small, 21);
+      cv.GaussianBlur(small, small, new cv.Size(0, 0), 6);
       const bg = t(new cv.Mat());
       cv.resize(small, bg, src.size(), 0, 0, cv.INTER_LINEAR);
+
+      // 2) Durch das Papier teilen: Papier wird überall gleich hell, Schatten und Farbstich verschwinden.
       const norm = t(new cv.Mat());
       cv.divide(src, bg, norm, 255);
 
+      let img = norm;
       if (mode === 'bw') {
-        const g = t(new cv.Mat());
-        cv.cvtColor(norm, g, cv.COLOR_RGB2GRAY);
-        g.convertTo(g, -1, 1.5, -95);
-        cv.imshow(out, g);
-      } else {
-        norm.convertTo(norm, -1, 1.12, -22);
-        cv.imshow(out, norm);
+        img = t(new cv.Mat());
+        cv.cvtColor(norm, img, cv.COLOR_RGB2GRAY);
       }
+
+      // 3) Tonwerte wie ein Scanner: alles über dem Weißpunkt wird reinweiß, Schrift wird satt dunkel.
+      const [black, white] = mode === 'bw' ? [70, 215] : [45, 228];
+      const alpha = 255 / (white - black);
+      img.convertTo(img, -1, alpha, -black * alpha);
+
+      // 4) Leicht nachschärfen (Unscharf maskieren), damit die Schrift knackig wirkt.
+      const blur = t(new cv.Mat());
+      cv.GaussianBlur(img, blur, new cv.Size(0, 0), 1.1);
+      cv.addWeighted(img, 1.6, blur, -0.6, 0, img);
+
+      cv.imshow(out, img);
       return out;
     } catch (e) {
       console.warn('Filter fehlgeschlagen', e);

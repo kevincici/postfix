@@ -329,7 +329,7 @@
       else doc.addPage('a4', landscape ? 'l' : 'p');
       const k = Math.min(pw / c.width, ph / c.height);
       const w = c.width * k, h = c.height * k;
-      const jpg = c.toDataURL('image/jpeg', 0.82);
+      const jpg = c.toDataURL('image/jpeg', 0.88);
       doc.addImage(jpg, 'JPEG', (pw - w) / 2, (ph - h) / 2, w, h, undefined, 'FAST');
     }
     doc.setProperties({ title: 'POSTFIX Scan', creator: 'POSTFIX' });
