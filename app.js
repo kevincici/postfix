@@ -567,10 +567,8 @@
     return doc.output('blob');
   }
 
-  $('btn-finish').addEventListener('click', () => {
-    if (window.OneDrive && OneDrive.eingerichtet()) openAblage();
-    else openTeilen();
-  });
+  $('btn-finish').addEventListener('click', () => openAblage());
+  const direktAblage = () => !!(window.OneDrive && OneDrive.eingerichtet());
   function openTeilen() {
     $('pdf-name').value = defaultName();
     $('pdf-info').textContent = `${pages.length} ${pages.length === 1 ? 'Seite' : 'Seiten'} · A4`;
@@ -643,7 +641,8 @@
     const geaendert = ab.vorschlag && (ab.ziel.kategorie !== ab.vorschlag.kategorie || ab.ziel.absender !== ab.vorschlag.absender);
     $('ab-vorschlag-titel').textContent = geaendert ? 'Dein Ordner' : (ab.vorschlag && ab.vorschlag.gelernt ? 'Vorschlag (wie beim letzten Mal)' : 'Vorschlag');
     $('ab-frage').textContent = geaendert ? 'Hier ablegen?' : 'Passt dieser Ordner?';
-    $('ab-ja').textContent = OneDrive.verbunden() ? 'Ja, ablegen' : 'Ja – mit OneDrive verbinden';
+    $('ab-ja').textContent = !direktAblage() || OneDrive.verbunden() ? 'Ja, ablegen' : 'Ja – mit OneDrive verbinden';
+    $('ab-hinweis').textContent = direktAblage() ? '' : 'Danach im Teilen-Menü: OneDrive → POSTFIX › Eingang. Der PC legt es dann in diesen Ordner.';
   }
   function status(t, fehler) { $('ab-status').textContent = t || ''; $('ab-status').classList.toggle('fehler', !!fehler); }
 
@@ -654,6 +653,9 @@
     ab.ziel = { kategorie: ab.vorschlag.kategorie, absender: ab.vorschlag.absender };
     $('ab-name').value = ab.vorschlag.dateiname;
     zeigeZiel();
+    // Für „Teilen“ das PDF schon jetzt bauen: Das Teilen-Menü darf nur direkt nach dem Tippen aufgehen
+    ab.pdf = null;
+    if (!direktAblage()) setTimeout(() => { try { ab.pdf = buildPdf(); } catch (e) { console.warn(e); } }, 50);
   }
 
   function ablageOcrStatus() {
@@ -760,6 +762,7 @@
   async function ablegen(nachAnmeldung) {
     const name = nachAnmeldung ? nachAnmeldung.name : dateiname();
     const ziel = nachAnmeldung ? nachAnmeldung.ziel : ab.ziel;
+    if (!direktAblage()) return teilenMitZiel(ziel, name);
     if (!OneDrive.verbunden()) {
       // Seiten sichern, dann zur Microsoft-Anmeldung – danach geht es automatisch weiter
       status('Weiter zur Microsoft-Anmeldung …');
@@ -780,6 +783,7 @@
       if (vs && (vs.kategorie !== ziel.kategorie || vs.absender !== ziel.absender)) {
         Classify.merken(nachAnmeldung ? nachAnmeldung.erkannt : ab.erkannt, ziel.kategorie, ziel.absender);
       }
+      $('ab-fertig-titel').textContent = 'Abgelegt in';
       $('ab-fertig-pfad').textContent = pfadText(ziel);
       $('ab-fertig-name').textContent = (item && item.name) || name;
       status('');
@@ -792,6 +796,40 @@
     } finally {
       $('ab-ja').disabled = $('ab-nein').disabled = false;
     }
+  }
+
+  // Ohne OneDrive-Anmeldung: teilen. Der bestätigte Ordner steckt im Dateinamen
+  // („@@Kategorie~~Absender~~Name.pdf“); der Wächter am PC legt die Datei genau dorthin.
+  function zielDateiname(ziel, name) {
+    const s = (t) => (t || '').replace(/~/g, '-');
+    return `@@${s(ziel.kategorie)}~~${s(ziel.absender)}~~${name}`;
+  }
+  async function teilenMitZiel(ziel, name) {
+    let blob = ab.pdf;
+    if (!blob) { status('PDF wird erstellt …'); await nextFrame(); blob = buildPdf(); }
+    const file = new File([blob], zielDateiname(ziel, name), { type: 'application/pdf' });
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: name });
+      else herunterladen(blob, file.name);
+    } catch (e) {
+      if (e.name === 'AbortError') { status('Teilen abgebrochen – nichts abgelegt.'); return; }
+      console.warn('Teilen nicht möglich, lade herunter', e);
+      herunterladen(blob, file.name);
+    }
+    if (ab.vorschlag && (ab.vorschlag.kategorie !== ziel.kategorie || ab.vorschlag.absender !== ziel.absender)) {
+      Classify.merken(ab.erkannt, ziel.kategorie, ziel.absender);
+    }
+    $('ab-fertig-titel').textContent = 'Landet in ca. 1 Minute in';
+    $('ab-fertig-pfad').textContent = pfadText(ziel);
+    $('ab-fertig-name').textContent = name + ' · sobald der PC es im Eingang sieht';
+    status('');
+    ablageSicht('fertig');
+  }
+  function herunterladen(blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   }
 
   /* ---------- Zwischenspeicher (IndexedDB): Seiten überstehen die Anmeldung bei Microsoft ---------- */
