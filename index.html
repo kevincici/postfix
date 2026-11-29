@@ -138,12 +138,63 @@
     </form>
   </dialog>
 
+  <!-- ===== In OneDrive ablegen (mit Ordner-Vorschlag) ===== -->
+  <dialog id="dlg-ablage" class="sheet">
+    <h2 id="ab-titel">In OneDrive ablegen</h2>
+    <p class="ocr-line" id="ab-ocr"></p>
+    <button type="button" id="ab-skip" class="link-btn small" hidden>Nicht warten – ohne Suchtext</button>
+
+    <div id="ab-vorschlag" class="vorschlag">
+      <p class="muted" id="ab-vorschlag-titel">Vorschlag</p>
+      <button type="button" class="ordner-pfad" id="ab-pfad-btn" title="Ordner ändern">
+        <span class="ico">📁</span><span id="ab-pfad"></span>
+      </button>
+      <label class="field">
+        <span>Dateiname</span>
+        <input id="ab-name" type="text" autocomplete="off" spellcheck="false">
+      </label>
+      <p class="frage" id="ab-frage">Passt dieser Ordner?</p>
+    </div>
+
+    <div id="ab-wahl" class="wahl" hidden>
+      <div class="wahl-kopf">
+        <button type="button" id="ab-zurueck" class="link-btn small">‹ Zurück</button>
+        <span class="muted" id="ab-wahl-titel">Kategorie wählen</span>
+      </div>
+      <div class="ordner-liste" id="ab-liste"></div>
+    </div>
+
+    <div id="ab-fertig" class="fertig" hidden>
+      <div class="haken">✓</div>
+      <p><b>Abgelegt in</b></p>
+      <p class="ordner-pfad statisch"><span class="ico">📁</span><span id="ab-fertig-pfad"></span></p>
+      <p class="muted" id="ab-fertig-name"></p>
+    </div>
+
+    <p class="status" id="ab-status"></p>
+    <div class="sheet-actions" id="ab-aktionen">
+      <button type="button" id="ab-nein" class="btn btn-ghost">Nein, anderer</button>
+      <button type="button" id="ab-ja" class="btn btn-primary wide">Ja, ablegen</button>
+    </div>
+    <div class="sheet-actions" id="ab-aktionen-fertig" hidden>
+      <button type="button" id="ab-schliessen" class="btn btn-ghost">Schließen</button>
+      <button type="button" id="ab-neu" class="btn btn-primary wide">Neues Dokument</button>
+    </div>
+    <div class="sheet-foot" id="ab-fuss">
+      <button type="button" id="ab-teilen" class="link-btn small">Nur teilen / herunterladen</button>
+      <button type="button" id="ab-abbrechen" class="link-btn small">Abbrechen</button>
+    </div>
+  </dialog>
+
   <div id="busy" class="busy" hidden><div class="spinner"></div><p id="busy-text">Einen Moment …</p></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="vendor/jspdf-4.2.1.umd.min.js"></script>
   <script src="scanner.js"></script>
   <script src="ocr.js"></script>
+  <script src="config.js"></script>
+  <script src="classify.js"></script>
+  <script src="onedrive.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

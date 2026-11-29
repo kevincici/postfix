@@ -333,12 +333,13 @@
         }
       }
       cv.erode(known, known, t(cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(3, 3))));
-      // Große Flächen, die sicher gedruckt sind (Kästen, Fotos, Logos), merken: sie bleiben später vollständig erhalten.
-      // Schatten auf dem Papier gehören nicht dazu und werden weiß.
+      // Flächen, die kein Papier sind, merken: Sie bleiben später so, wie sie gedruckt sind – auch hellgraue Balken
+      // mit weißer Schrift. Weiche Schatten zählen nicht dazu (die gelten oben als Papier und werden ausgeglichen).
+      //  - sicher gedruckt (dunkel oder farbig): ab mittlerer Größe
+      //  - hellgrau gedruckt: ab etwas schmaleren Flächen (z. B. senkrechter Balken am Rand)
       const bigContent = t(new cv.Mat());
       cv.bitwise_not(known, bigContent);
-      cv.bitwise_and(bigContent, strong, bigContent);
-      cv.morphologyEx(bigContent, bigContent, cv.MORPH_OPEN, t(cv.getStructuringElement(cv.MORPH_ELLIPSE, new cv.Size(7, 7))));
+      cv.morphologyEx(bigContent, bigContent, cv.MORPH_OPEN, t(cv.getStructuringElement(cv.MORPH_ELLIPSE, new cv.Size(5, 5))));
       // b) Lücken (Schrift, Logos, Kästen) mit der Papierhelligkeit aus der Nachbarschaft füllen
       const fill = t(new cv.Mat(small.rows, small.cols, small.type(), new cv.Scalar(0, 0, 0)));
       small.copyTo(fill, known);

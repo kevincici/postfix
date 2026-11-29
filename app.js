@@ -76,7 +76,7 @@
     updateOcrStatus();
     Ocr.recognize(page.rendered).then((r) => {
       if (page.ocrToken !== token) return;
-      page.words = r.words; page.ocrState = 'done';
+      page.words = r.words; page.text = r.text; page.ocrState = 'done';
       updateOcrStatus();
     }).catch((e) => {
       console.warn('Texterkennung', e);
@@ -87,6 +87,7 @@
   }
   const ocrPending = () => pages.filter((p) => p.ocrState === 'run').length;
   function updateOcrStatus() {
+    if ($('dlg-ablage').open) ablageOcrStatus();
     const el = $('pdf-ocr');
     if (!el || !$('dlg-pdf').open) return;
     const open = ocrPending();
@@ -567,6 +568,10 @@
   }
 
   $('btn-finish').addEventListener('click', () => {
+    if (window.OneDrive && OneDrive.eingerichtet()) openAblage();
+    else openTeilen();
+  });
+  function openTeilen() {
     $('pdf-name').value = defaultName();
     $('pdf-info').textContent = `${pages.length} ${pages.length === 1 ? 'Seite' : 'Seiten'} · A4`;
     const canShareFiles = !!(navigator.canShare && window.isSecureContext);
@@ -576,7 +581,7 @@
     $('pdf-go').textContent = canShareFiles ? 'Teilen → OneDrive' : 'Herunterladen';
     $('dlg-pdf').showModal();
     updateOcrStatus();
-  });
+  }
   // Nicht auf die Texterkennung warten: PDF ohne Suchtext
   $('pdf-skip').addEventListener('click', () => {
     pages.forEach((p) => { if (p.ocrState === 'run') { p.ocrToken = null; p.ocrState = 'fail'; } });
@@ -620,7 +625,234 @@
     }, 600);
   });
 
-  window.addEventListener('beforeunload', (e) => { if (pages.length) { e.preventDefault(); e.returnValue = ''; } });
+  /* ---------- In OneDrive ablegen: Vorschlag → Ja / anderer Ordner ---------- */
+  const ab = { vorschlag: null, ziel: null, erkannt: '', wahlKat: null };
+
+  function ablageSicht(welche) {
+    $('ab-vorschlag').hidden = welche !== 'vorschlag';
+    $('ab-wahl').hidden = welche !== 'wahl';
+    $('ab-fertig').hidden = welche !== 'fertig';
+    $('ab-aktionen').hidden = welche !== 'vorschlag';
+    $('ab-aktionen-fertig').hidden = welche !== 'fertig';
+    $('ab-fuss').hidden = welche === 'fertig';
+    $('ab-titel').textContent = welche === 'fertig' ? 'Erledigt' : 'In OneDrive ablegen';
+  }
+  const pfadText = (z) => [z.kategorie, z.absender].filter(Boolean).join(' › ');
+  function zeigeZiel() {
+    $('ab-pfad').textContent = pfadText(ab.ziel);
+    const geaendert = ab.vorschlag && (ab.ziel.kategorie !== ab.vorschlag.kategorie || ab.ziel.absender !== ab.vorschlag.absender);
+    $('ab-vorschlag-titel').textContent = geaendert ? 'Dein Ordner' : (ab.vorschlag && ab.vorschlag.gelernt ? 'Vorschlag (wie beim letzten Mal)' : 'Vorschlag');
+    $('ab-frage').textContent = geaendert ? 'Hier ablegen?' : 'Passt dieser Ordner?';
+    $('ab-ja').textContent = OneDrive.verbunden() ? 'Ja, ablegen' : 'Ja – mit OneDrive verbinden';
+  }
+  function status(t, fehler) { $('ab-status').textContent = t || ''; $('ab-status').classList.toggle('fehler', !!fehler); }
+
+  function vorschlagBerechnen() {
+    const text = pages.map((p) => p.text || '').join('\n');
+    ab.vorschlag = Classify.vorschlag(text);
+    ab.erkannt = ab.vorschlag.absender;
+    ab.ziel = { kategorie: ab.vorschlag.kategorie, absender: ab.vorschlag.absender };
+    $('ab-name').value = ab.vorschlag.dateiname;
+    zeigeZiel();
+  }
+
+  function ablageOcrStatus() {
+    const offen = ocrPending();
+    $('ab-ocr').textContent = offen ? `🔎 Text wird gelesen … noch ${offen} ${offen === 1 ? 'Seite' : 'Seiten'}` : '';
+    $('ab-skip').hidden = !offen;
+    $('ab-ja').disabled = $('ab-nein').disabled = !!offen;
+    if (!offen && !ab.vorschlag) vorschlagBerechnen();
+  }
+
+  function openAblage() {
+    ab.vorschlag = null;
+    ablageSicht('vorschlag');
+    status('');
+    $('ab-pfad').textContent = '…';
+    $('dlg-ablage').showModal();
+    ablageOcrStatus();
+  }
+
+  $('ab-skip').addEventListener('click', () => {
+    pages.forEach((p) => { if (p.ocrState === 'run') { p.ocrToken = null; p.ocrState = 'fail'; } });
+    updateOcrStatus();
+  });
+  $('ab-abbrechen').addEventListener('click', () => $('dlg-ablage').close());
+  $('ab-teilen').addEventListener('click', () => { $('dlg-ablage').close(); openTeilen(); });
+  $('ab-schliessen').addEventListener('click', () => $('dlg-ablage').close());
+  $('ab-neu').addEventListener('click', () => { pages.length = 0; renderList(); $('dlg-ablage').close(); });
+
+  // ----- Ordner wählen -----
+  $('ab-nein').addEventListener('click', () => zeigeKategorien());
+  $('ab-pfad-btn').addEventListener('click', () => zeigeKategorien());
+  $('ab-zurueck').addEventListener('click', () => {
+    if (ab.wahlKat) zeigeKategorien(); else { ablageSicht('vorschlag'); zeigeZiel(); }
+  });
+
+  function zeigeKategorien() {
+    ab.wahlKat = null;
+    ablageSicht('wahl');
+    $('ab-wahl-titel').textContent = 'Kategorie wählen';
+    const liste = $('ab-liste');
+    liste.innerHTML = '';
+    for (const k of Classify.KATEGORIEN) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = '📁 ' + k;
+      if (ab.ziel && ab.ziel.kategorie === k) b.classList.add('aktiv');
+      b.addEventListener('click', () => zeigeUnterordner(k));
+      liste.appendChild(b);
+    }
+  }
+
+  async function zeigeUnterordner(kat) {
+    ab.wahlKat = kat;
+    $('ab-wahl-titel').textContent = kat;
+    const liste = $('ab-liste');
+    liste.innerHTML = '';
+    const waehle = (abs) => {
+      ab.ziel = { kategorie: kat, absender: abs };
+      ablageSicht('vorschlag'); zeigeZiel(); status('');
+    };
+    // neuer Unterordner (vorbelegt mit dem erkannten Absender)
+    const neu = document.createElement('div');
+    neu.className = 'neu';
+    neu.innerHTML = '<input type="text" placeholder="Neuer Unterordner (z. B. Absender)" aria-label="Neuer Unterordner"><button type="button">＋ Neu</button>';
+    neu.querySelector('input').value = ab.erkannt || '';
+    neu.querySelector('button').addEventListener('click', () => {
+      const v = neu.querySelector('input').value.replace(/[\\/:*?"<>|]+/g, '-').trim();
+      waehle(v);
+    });
+    const direkt = document.createElement('button');
+    direkt.type = 'button';
+    direkt.textContent = '📂 Direkt in „' + kat + '“ (ohne Unterordner)';
+    direkt.addEventListener('click', () => waehle(''));
+    liste.append(neu, direkt);
+    if (!OneDrive.verbunden()) return;
+    const laden = document.createElement('p');
+    laden.className = 'muted'; laden.textContent = 'Ordner werden geladen …';
+    liste.appendChild(laden);
+    try {
+      const namen = await OneDrive.ordner([kat]);
+      laden.remove();
+      if (ab.wahlKat !== kat) return;
+      for (const n of namen) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = '📁 ' + n;
+        if (ab.ziel && ab.ziel.absender === n) b.classList.add('aktiv');
+        b.addEventListener('click', () => waehle(n));
+        liste.insertBefore(b, neu);
+      }
+    } catch (e) {
+      laden.textContent = e.code === 'login' ? 'Für die Ordnerliste bitte zuerst mit OneDrive verbinden.' : 'Ordner konnten nicht geladen werden.';
+    }
+  }
+
+  // ----- Ablegen -----
+  $('ab-ja').addEventListener('click', () => ablegen());
+
+  function dateiname() {
+    let n = ($('ab-name').value || ab.vorschlag.dateiname || defaultName()).replace(/[\\/:*?"<>|]+/g, '-').trim();
+    if (!/\.pdf$/i.test(n)) n += '.pdf';
+    return n;
+  }
+
+  async function ablegen(nachAnmeldung) {
+    const name = nachAnmeldung ? nachAnmeldung.name : dateiname();
+    const ziel = nachAnmeldung ? nachAnmeldung.ziel : ab.ziel;
+    if (!OneDrive.verbunden()) {
+      // Seiten sichern, dann zur Microsoft-Anmeldung – danach geht es automatisch weiter
+      status('Weiter zur Microsoft-Anmeldung …');
+      await Zwischenspeicher.sichern(pages, { name, ziel, erkannt: ab.erkannt, vorschlag: ab.vorschlag });
+      weiterleiten = true;
+      return OneDrive.anmelden();
+    }
+    $('ab-ja').disabled = $('ab-nein').disabled = true;
+    status('PDF wird erstellt …');
+    await nextFrame();
+    try {
+      const blob = buildPdf();
+      status('Wird in OneDrive abgelegt …');
+      const teile = [ziel.kategorie, ziel.absender].filter(Boolean);
+      const item = await OneDrive.ablegen(teile, name, blob);
+      // Wurde der Vorschlag geändert, merkt sich die App das für diesen Absender
+      const vs = nachAnmeldung ? nachAnmeldung.vorschlag : ab.vorschlag;
+      if (vs && (vs.kategorie !== ziel.kategorie || vs.absender !== ziel.absender)) {
+        Classify.merken(nachAnmeldung ? nachAnmeldung.erkannt : ab.erkannt, ziel.kategorie, ziel.absender);
+      }
+      $('ab-fertig-pfad').textContent = pfadText(ziel);
+      $('ab-fertig-name').textContent = (item && item.name) || name;
+      status('');
+      ablageSicht('fertig');
+      Zwischenspeicher.leeren();
+    } catch (e) {
+      console.error(e);
+      if (e.code === 'login') { status('Anmeldung abgelaufen – bitte noch einmal „Ja“ tippen.', true); zeigeZiel(); }
+      else status('Ablegen fehlgeschlagen: ' + e.message, true);
+    } finally {
+      $('ab-ja').disabled = $('ab-nein').disabled = false;
+    }
+  }
+
+  /* ---------- Zwischenspeicher (IndexedDB): Seiten überstehen die Anmeldung bei Microsoft ---------- */
+  const Zwischenspeicher = {
+    db() {
+      return new Promise((res, rej) => {
+        const r = indexedDB.open('postfix', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('kv');
+        r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+      });
+    },
+    async tx(mode, fn) {
+      const db = await this.db();
+      return new Promise((res, rej) => {
+        const t = db.transaction('kv', mode); const s = t.objectStore('kv');
+        const out = fn(s);
+        t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error);
+      });
+    },
+    async sichern(seiten, auftrag) {
+      const daten = [];
+      for (const p of seiten) {
+        const blob = await new Promise((r) => p.rendered.toBlob(r, 'image/jpeg', 0.92));
+        daten.push({ blob, words: p.words || null, text: p.text || '', w: p.rendered.width, h: p.rendered.height });
+      }
+      await this.tx('readwrite', (s) => s.put({ daten, auftrag, zeit: Date.now() }, 'ausstehend'));
+    },
+    async holen() { try { return await this.tx('readonly', (s) => s.get('ausstehend')); } catch { return null; } },
+    async leeren() { try { await this.tx('readwrite', (s) => s.delete('ausstehend')); } catch { /* */ } },
+  };
+
+  async function seitenWiederherstellen(gesichert) {
+    for (const d of gesichert.daten) {
+      const c = await fileToCanvas(d.blob);
+      const page = { id: nextId++, original: c, corners: Scanner.defaultCorners(c.width, c.height, 0), rotation: 0, filter: 'color', warped: c, rendered: c, thumb: makeThumb(c), words: d.words, text: d.text, ocrState: d.words ? 'done' : 'fail' };
+      pages.push(page);
+    }
+    renderList();
+  }
+
+  // Beim Start: Rückkehr von der Microsoft-Anmeldung?
+  (async () => {
+    if (!window.OneDrive || !OneDrive.eingerichtet()) return;
+    let angemeldet = false;
+    try { angemeldet = await OneDrive.rueckkehr(); } catch (e) { toast('Anmeldung: ' + e.message); }
+    const gesichert = await Zwischenspeicher.holen();
+    if (!gesichert || !gesichert.daten || Date.now() - gesichert.zeit > 3600e3) return;
+    await seitenWiederherstellen(gesichert);
+    if (angemeldet || OneDrive.verbunden()) {
+      ab.vorschlag = gesichert.auftrag.vorschlag; ab.erkannt = gesichert.auftrag.erkannt; ab.ziel = gesichert.auftrag.ziel;
+      $('ab-name').value = gesichert.auftrag.name;
+      ablageSicht('vorschlag'); zeigeZiel(); status('');
+      $('dlg-ablage').showModal();
+      ablegen(gesichert.auftrag);
+    } else {
+      toast('Seiten wiederhergestellt');
+    }
+  })();
+
+  let weiterleiten = false;
+  window.addEventListener('beforeunload', (e) => { if (pages.length && !weiterleiten) { e.preventDefault(); e.returnValue = ''; } });
 
   /* ---------- Offline / Installierbar ---------- */
   if ('serviceWorker' in navigator && window.isSecureContext) {
