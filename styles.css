@@ -154,6 +154,12 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 }
 .field input:focus { outline: 2px solid var(--accent); border-color: transparent; }
 .muted { color: var(--muted); font-size: 13px; }
+.tip {
+  margin-top: 12px; padding: 12px 14px; border-radius: 12px; font-size: 14px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.tip b { color: var(--accent); }
+.tip ol { margin: 6px 0 0; padding-left: 20px; }
 .sheet-actions { display: flex; gap: 10px; margin-top: 18px; }
 
 /* ---------- Busy & toast ---------- */

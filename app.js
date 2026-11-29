@@ -339,6 +339,11 @@
   $('btn-finish').addEventListener('click', () => {
     $('pdf-name').value = defaultName();
     $('pdf-info').textContent = `${pages.length} ${pages.length === 1 ? 'Seite' : 'Seiten'} · A4`;
+    const canShareFiles = !!(navigator.canShare && window.isSecureContext);
+    $('pdf-tip').innerHTML = canShareFiles
+      ? '<b>Ablage in OneDrive:</b><ol><li>Im Teilen-Menü <b>OneDrive</b> wählen</li><li>Ordner <b>POSTFIX › Eingang</b> öffnen</li><li>Hochladen / Sichern</li></ol>'
+      : 'Teilen ist hier nicht möglich. Das PDF landet im Ordner <b>Downloads</b>.';
+    $('pdf-go').textContent = canShareFiles ? 'Teilen → OneDrive' : 'Herunterladen';
     $('dlg-pdf').showModal();
   });
 
