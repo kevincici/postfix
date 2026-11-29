@@ -94,7 +94,7 @@
       const imgArea = small.width * small.height;
       const kernel = track(cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(3, 3)));
 
-      let best = null, bestArea = 0;
+      let best = null;
       // Viereck aus einer Kontur gewinnen: erst konvexe Hülle (gegen Knicke und Finger am Rand),
       // dann mit steigender Toleranz vereinfachen, bis genau 4 Ecken übrig sind.
       const quadOf = (c) => {
@@ -115,15 +115,28 @@
         hull.delete();
         return quad;
       };
-      const offer = (quad) => {
+      // Kandidaten getrennt nach Quelle: echte Kanten (genauer) und Papier-Maske (robuster).
+      const sw = small.width, sh = small.height;
+      const cand = { edge: null, edgeArea: 0, paper: null, paperArea: 0 };
+      const offer = (quad, kind, contourArea) => {
         if (!quad) return;
         const area = polygonArea(quad);
-        if (area > imgArea * 0.12 && area < imgArea * 0.985 && area > bestArea) { best = quad; bestArea = area; }
+        // Nur echte Vierecke: Die Form muss das Viereck gut ausfüllen. Sonst ist es z. B. Brief + darunterliegendes
+        // Blatt zusammen, das sich nur grob zu einem Viereck vereinfachen lässt.
+        if (contourArea / area < 0.88) return;
+        // Vierecke, die fast ganz am Bildrand liegen, sind der Bildrahmen und nicht das Blatt
+        const mX = sw * 0.015, mY = sh * 0.015;
+        const onFrame = quad.filter((p) => p.x < mX || p.y < mY || p.x > sw - mX || p.y > sh - mY).length;
+        if (onFrame >= 3) return;
+        if (area > imgArea * 0.12 && area < imgArea * 0.985 && area > cand[kind + 'Area']) {
+          cand[kind] = quad; cand[kind + 'Area'] = area;
+        }
       };
-      const consider = (contours) => {
+      const consider = (contours, kind) => {
         for (let i = 0; i < contours.size(); i++) {
           const c = contours.get(i);
-          if (cv.contourArea(c) > imgArea * 0.1) offer(quadOf(c));
+          const ca = cv.contourArea(c);
+          if (ca > imgArea * 0.1) offer(quadOf(c), kind, ca);
           c.delete();
         }
       };
@@ -143,7 +156,7 @@
         cv.morphologyEx(paper, paper, cv.MORPH_OPEN, kernel);
         const contours = new cv.MatVector(), hier = new cv.Mat();
         cv.findContours(paper, contours, hier, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
-        consider(contours);
+        consider(contours, "paper");
         [hsv, paper, rgb, big, contours, hier].forEach((m) => m.delete());
         for (let i = 0; i < ch.size(); i++) ch.get(i).delete();
         ch.delete();
@@ -155,9 +168,12 @@
         cv.Canny(gray, edges, t1, t2);
         cv.dilate(edges, edges, kernel);
         cv.findContours(edges, contours, hier, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE);
-        consider(contours);
+        consider(contours, "edge");
         edges.delete(); contours.delete(); hier.delete();
       }
+
+      // Auswahl: Kanten-Viereck bevorzugen (liegt genau auf der Blattkante), sonst Papier-Maske
+      best = cand.edgeArea > imgArea * 0.25 ? cand.edge : (cand.paper || cand.edge);
 
       // 2) Ersatz: hellstes großes Objekt (helles Blatt auf dunklem Grund)
       if (!best) {
@@ -286,6 +302,7 @@
       cv.dilate(sg, localMax, t(cv.getStructuringElement(cv.MORPH_ELLIPSE, new cv.Size(15, 15))));
       const gMax = cv.minMaxLoc(sg).maxVal;
       const known = t(new cv.Mat(sg.rows, sg.cols, cv.CV_8UC1, new cv.Scalar(0)));
+      const strong = t(new cv.Mat(sg.rows, sg.cols, cv.CV_8UC1, new cv.Scalar(0)));
       {
         // Papier: hell im Vergleich zur Umgebung, nicht zu dunkel insgesamt und so "farblos" wie das Papier selbst.
         // Die Farbe wird relativ zum Papierton gemessen, sonst gilt Papier unter warmem Lampenlicht als farbig.
@@ -307,11 +324,20 @@
           return cnt;
         };
         if (mark(true) < a.length * 0.1) mark(false); // Sicherheitsnetz: dann ohne Farbregel
+        // "Sicher gedruckt": deutlich dunkler als Papier oder deutlich farbig. Ein Schatten ist beides nicht.
+        const sd = strong.data;
+        for (let i = 0; i < a.length; i++) {
+          const r = rgb[i * 3] / pr, g = rgb[i * 3 + 1] / pg, b = rgb[i * 3 + 2] / pb;
+          const mx = Math.max(r, g, b), sat = mx ? (mx - Math.min(r, g, b)) / mx : 0;
+          sd[i] = (a[i] < 0.55 * gMax || sat > 0.25) ? 255 : 0;
+        }
       }
       cv.erode(known, known, t(cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(3, 3))));
-      // Große Flächen, die kein Papier sind (Kästen, Fotos, Logos), merken: sie bleiben später vollständig erhalten.
+      // Große Flächen, die sicher gedruckt sind (Kästen, Fotos, Logos), merken: sie bleiben später vollständig erhalten.
+      // Schatten auf dem Papier gehören nicht dazu und werden weiß.
       const bigContent = t(new cv.Mat());
       cv.bitwise_not(known, bigContent);
+      cv.bitwise_and(bigContent, strong, bigContent);
       cv.morphologyEx(bigContent, bigContent, cv.MORPH_OPEN, t(cv.getStructuringElement(cv.MORPH_ELLIPSE, new cv.Size(7, 7))));
       // b) Lücken (Schrift, Logos, Kästen) mit der Papierhelligkeit aus der Nachbarschaft füllen
       const fill = t(new cv.Mat(small.rows, small.cols, small.type(), new cv.Scalar(0, 0, 0)));
@@ -344,7 +370,7 @@
       const W = canvas.width;
       const block = (Math.round(W / 40) | 1);
       const mask = t(new cv.Mat());
-      cv.adaptiveThreshold(gray, mask, 255, cv.ADAPTIVE_THRESH_MEAN_C, cv.THRESH_BINARY_INV, block, 16);
+      cv.adaptiveThreshold(gray, mask, 255, cv.ADAPTIVE_THRESH_MEAN_C, cv.THRESH_BINARY_INV, block, 21);
       //    b) große dunkle Flächen (z. B. farbige Kästen), die a) nur am Rand findet
       const dark = t(new cv.Mat());
       cv.threshold(gray, dark, 150, 255, cv.THRESH_BINARY_INV);
@@ -407,19 +433,26 @@
     }
   }
 
-  // Reste von Tisch oder Schatten an den Blatträndern entfernen: Von jeder Kante aus nach innen
-  // werden Zeilen/Spalten weiß gemacht, solange sie überwiegend dunkel sind (höchstens 5 %).
+  // Reste von Tisch oder Schatten an den Blatträndern entfernen. Von jeder Kante aus nach innen:
+  // Tischrest-Linien werden weiß, kleine weiße Lücken werden übersprungen, bei Schrift wird gestoppt.
   function cleanBorders(id) {
     const { width: W, height: H, data: d } = id;
     const lum = (i) => (d[i] * 3 + d[i + 1] * 6 + d[i + 2]) / 10;
-    const lineDark = (horizontal, pos) => {
+    // Linie einordnen: 0 = weiß, 1 = Tischrest, 2 = Inhalt (Schrift, Logo …).
+    // Tischrest = überwiegend dunkel ODER ein langes, ununterbrochenes nicht-weißes Stück
+    // (Tischkante, Holz). Schrift hat immer Lücken zwischen den Buchstaben.
+    const classify = (horizontal, pos) => {
       const len = horizontal ? W : H;
-      let dark = 0;
+      let dark = 0, notWhite = 0, run = 0, longest = 0;
       for (let j = 0; j < len; j += 2) {
         const i = horizontal ? (pos * W + j) * 4 : (j * W + pos) * 4;
-        if (lum(i) < 140) dark++;
+        const v = lum(i);
+        if (v < 140) dark++;
+        if (v < 225) { notWhite++; run++; if (run > longest) longest = run; } else run = 0;
       }
-      return dark / (len / 2);
+      const n = len / 2;
+      if (dark / n > 0.45 || longest / n > 0.18) return 1;
+      return notWhite / n < 0.004 ? 0 : 2;
     };
     const whiten = (horizontal, pos) => {
       const len = horizontal ? W : H;
@@ -433,13 +466,52 @@
       [false, (k) => k, W], [false, (k) => W - 1 - k, W],
     ];
     for (const [hor, at, size] of sides) {
-      // im äußeren Streifen (9 %) die innerste "fast ganz dunkle" Linie suchen
-      // und alles von der Kante bis dorthin (plus kleiner Puffer) weiß machen
-      const max = Math.round(size * 0.09), always = Math.round(size * 0.004);
-      let last = always - 1;
-      for (let k = 0; k < max; k++) if (lineDark(hor, at(k)) > 0.45) last = k;
+      // höchstens 9 % tief; weiße Lücken bis 2 % werden übersprungen, Inhalt beendet die Suche
+      const max = Math.round(size * 0.09), always = Math.round(size * 0.004), gapMax = Math.round(size * 0.02);
+      let last = always - 1, gap = 0;
+      for (let k = 0; k < max; k++) {
+        const c = classify(hor, at(k));
+        if (c === 1) { last = k; gap = 0; }
+        else if (c === 0) { if (++gap > gapMax) break; }
+        else break;
+      }
       const upto = last >= always ? Math.min(max, last + Math.round(size * 0.004)) : last;
       for (let k = 0; k <= upto; k++) whiten(hor, at(k));
+    }
+    cleanSideSnippets(id);
+  }
+
+  // Fremde Schnipsel am linken/rechten Rand (z. B. ein Blatt, das darunter lag): Liegt zwischen dem
+  // Rand-Inhalt und dem eigentlichen Brief ein durchgehend weißer Streifen, wird alles außerhalb weiß.
+  // Nur seitlich – oben und unten stehen oft echte Angaben (Kopfzeile, Seitenzahl) nah am Rand.
+  function cleanSideSnippets(id) {
+    const { width: W, height: H, data: d } = id;
+    const zone = Math.round(W * 0.07), gapNeed = Math.max(4, Math.round(W * 0.01));
+    const ink = new Uint32Array(W);
+    for (let x = 0; x < W; x++) {
+      if (x >= zone && x < W - zone) continue;
+      let c = 0;
+      for (let y = 0; y < H; y += 2) {
+        const i = (y * W + x) * 4;
+        if ((d[i] * 3 + d[i + 1] * 6 + d[i + 2]) / 10 < 200) c++;
+      }
+      ink[x] = c;
+    }
+    const isWhite = (x) => ink[x] <= 1;
+    for (const dir of [1, -1]) {
+      const at = (k) => (dir === 1 ? k : W - 1 - k);
+      let sawInk = false, run = 0, cut = -1;
+      for (let k = 0; k < zone; k++) {
+        if (isWhite(at(k))) {
+          run++;
+          if (sawInk && run >= gapNeed) { cut = k; break; }
+        } else { sawInk = true; run = 0; }
+      }
+      if (cut < 0) continue;
+      for (let k = 0; k <= cut; k++) {
+        const x = at(k);
+        for (let y = 0; y < H; y++) { const i = (y * W + x) * 4; d[i] = d[i + 1] = d[i + 2] = 255; }
+      }
     }
   }
 
