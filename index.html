@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>POSTFIX</title>
+  <meta name="description" content="Post fotografieren, als PDF speichern, automatisch sortieren.">
+  <meta name="theme-color" content="#0f1420">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="POSTFIX">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- ===== Start / Seitenübersicht ===== -->
+  <section id="screen-home" class="screen active">
+    <header class="top">
+      <div class="brand">
+        <img src="icons/icon.svg" alt="" width="36" height="36">
+        <div>
+          <h1>POSTFIX</h1>
+          <p class="sub">Post fotografieren · PDF · sortieren</p>
+        </div>
+      </div>
+      <span id="cv-status" class="pill">Scanner lädt …</span>
+    </header>
+
+    <main class="content">
+      <div id="empty" class="empty">
+        <div class="empty-art" aria-hidden="true">
+          <svg viewBox="0 0 120 90" width="140"><rect x="22" y="8" width="64" height="80" rx="6" class="paper"/><path d="M34 26h40M34 36h40M34 46h28" class="lines"/><rect x="10" y="2" width="100" height="86" rx="10" class="frame"/></svg>
+        </div>
+        <h2>Neues Dokument</h2>
+        <p>Leg das Blatt auf einen dunklen Untergrund und fotografiere es von oben. POSTFIX findet die Ränder und zieht es gerade.</p>
+      </div>
+
+      <ul id="pages" class="pages" aria-label="Seiten"></ul>
+    </main>
+
+    <footer class="bar">
+      <label class="btn btn-ghost" title="Bild aus der Galerie wählen">
+        <input id="in-gallery" type="file" accept="image/*" multiple hidden>
+        <svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z M4 15l4-4 4 4 3-3 5 5" /></svg>
+        <span>Galerie</span>
+      </label>
+      <label class="btn btn-shutter" title="Foto aufnehmen">
+        <input id="in-camera" type="file" accept="image/*" capture="environment" hidden>
+        <span class="shutter-ring"></span>
+        <span class="sr">Foto aufnehmen</span>
+      </label>
+      <button id="btn-finish" class="btn btn-primary" disabled>
+        <svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z M14 2v6h6 M9 14l2 2 4-4"/></svg>
+        <span>PDF</span>
+      </button>
+    </footer>
+  </section>
+
+  <!-- ===== Ecken anpassen ===== -->
+  <section id="screen-edit" class="screen">
+    <header class="top">
+      <button id="edit-cancel" class="icon-btn" aria-label="Abbrechen"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2 class="title">Ränder prüfen</h2>
+      <button id="edit-full" class="link-btn">Ganzes Bild</button>
+    </header>
+    <div id="stage" class="stage">
+      <canvas id="edit-canvas"></canvas>
+      <svg id="overlay" class="overlay"></svg>
+      <div id="magnifier" class="magnifier" hidden><canvas width="120" height="120"></canvas></div>
+    </div>
+    <p class="hint" id="edit-hint">Ziehe die Ecken auf die Blattkanten.</p>
+    <footer class="bar">
+      <button id="edit-auto" class="btn btn-ghost"><svg viewBox="0 0 24 24"><path d="M4 4h5M4 4v5M20 4h-5M20 4v5M4 20h5M4 20v-5M20 20h-5M20 20v-5"/></svg><span>Auto</span></button>
+      <button id="edit-ok" class="btn btn-primary wide"><span>Übernehmen</span></button>
+    </footer>
+  </section>
+
+  <!-- ===== Seite ansehen / Filter ===== -->
+  <section id="screen-page" class="screen">
+    <header class="top">
+      <button id="page-back" class="icon-btn" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2 class="title" id="page-title">Seite</h2>
+      <button id="page-delete" class="icon-btn danger" aria-label="Seite löschen"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button>
+    </header>
+    <div class="stage"><canvas id="page-canvas"></canvas></div>
+    <div class="seg" role="radiogroup" aria-label="Filter">
+      <button data-filter="color" role="radio">Farbe</button>
+      <button data-filter="doc" role="radio">Dokument</button>
+      <button data-filter="bw" role="radio">S/W</button>
+    </div>
+    <footer class="bar">
+      <button id="page-rotate" class="btn btn-ghost"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2M20 4v5h-5"/></svg><span>Drehen</span></button>
+      <button id="page-recrop" class="btn btn-ghost"><svg viewBox="0 0 24 24"><path d="M6 2v16h16M2 6h16v16"/></svg><span>Ränder</span></button>
+      <button id="page-done" class="btn btn-primary"><span>Fertig</span></button>
+    </footer>
+  </section>
+
+  <!-- ===== PDF speichern ===== -->
+  <dialog id="dlg-pdf" class="sheet">
+    <form method="dialog">
+      <h2>PDF speichern</h2>
+      <label class="field">
+        <span>Dateiname</span>
+        <input id="pdf-name" type="text" autocomplete="off" spellcheck="false">
+      </label>
+      <p class="muted" id="pdf-info"></p>
+      <div class="sheet-actions">
+        <button value="cancel" class="btn btn-ghost">Abbrechen</button>
+        <button id="pdf-go" value="ok" class="btn btn-primary wide">Speichern / Teilen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="busy" class="busy" hidden><div class="spinner"></div><p id="busy-text">Einen Moment …</p></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="vendor/jspdf-4.2.1.umd.min.js"></script>
+  <script src="scanner.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
