@@ -1,5 +1,5 @@
 /* POSTFIX Service Worker: macht die App offline nutzbar. Bei jeder Änderung VERSION erhöhen. */
-const VERSION = 'postfix-0.3.0';
+const VERSION = 'postfix-0.4.0';
 const FILES = [
   './', 'index.html', 'styles.css', 'app.js', 'scanner.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
