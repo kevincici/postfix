@@ -26,7 +26,10 @@
           <p class="sub">Post fotografieren · PDF · sortieren</p>
         </div>
       </div>
-      <span id="cv-status" class="pill">Scanner lädt …</span>
+      <div class="top-rechts">
+        <span id="cv-status" class="pill">Scanner lädt …</span>
+        <button id="btn-archiv" class="icon-btn" aria-label="Archiv durchsuchen" title="Archiv durchsuchen"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button>
+      </div>
     </header>
 
     <main class="content">
@@ -57,6 +60,32 @@
         <span>PDF</span>
       </button>
     </footer>
+  </section>
+
+  <!-- ===== Archiv durchsuchen ===== -->
+  <section id="screen-archiv" class="screen">
+    <header class="top">
+      <button id="ar-zurueck" class="icon-btn" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2 class="title">Archiv</h2>
+      <label class="link-btn small" title="archiv.json aus OneDrive › POSTFIX wählen">
+        <input id="ar-datei" type="file" accept=".json,application/json" hidden>Archiv laden
+      </label>
+    </header>
+    <div class="ar-suchleiste">
+      <input id="ar-suche" type="search" placeholder="Suchen: Absender, Betreff, Nr., #tag …" autocomplete="off" spellcheck="false">
+      <div class="ar-chips" id="ar-chips"></div>
+      <p class="muted ar-stand" id="ar-stand"></p>
+      <p class="status" id="ar-meldung" hidden></p>
+    </div>
+    <main class="content">
+      <div id="ar-leer" class="empty" hidden>
+        <h2>Noch kein Archiv geladen</h2>
+        <p>Tippe oben auf <b>Archiv laden</b> und wähle in <b>OneDrive › POSTFIX</b> die Datei <b>archiv.json</b>.
+        Der PC aktualisiert sie nach jedem Brief – zum Auffrischen einfach erneut laden.</p>
+        <p>Die Nummer (z. B. <b>2026-12-001</b>) steht auch auf dem Papier-Original.</p>
+      </div>
+      <div id="ar-liste"></div>
+    </main>
   </section>
 
   <!-- ===== Live-Scanner mit automatischem Auslöser ===== -->
@@ -196,6 +225,7 @@
   <script src="config.js"></script>
   <script src="classify.js"></script>
   <script src="onedrive.js"></script>
+  <script src="archiv.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

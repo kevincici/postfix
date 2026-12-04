@@ -140,7 +140,18 @@
     return res.json();
   }
 
+  /** JSON-Datei aus POSTFIX lesen (z. B. archiv.json) */
+  async function lesen(teile) {
+    const w = await postfixOrdner();
+    return graph(`/drives/${w.drive}/items/${w.id}:/${pfadKodieren(teile)}:/content`);
+  }
+  /** Web-Link zu einer Datei in POSTFIX (zum Öffnen im Browser bzw. in der OneDrive-App) */
+  async function link(teile) {
+    const w = await postfixOrdner();
+    return (await graph(`/drives/${w.drive}/items/${w.id}:/${pfadKodieren(teile)}?$select=webUrl`)).webUrl;
+  }
+
   function abmelden() { store.set({}); wurzel = null; }
 
-  window.OneDrive = { eingerichtet, verbunden, anmelden, rueckkehr, ordner, ablegen, abmelden };
+  window.OneDrive = { eingerichtet, verbunden, anmelden, rueckkehr, ordner, ablegen, abmelden, lesen, link };
 })();

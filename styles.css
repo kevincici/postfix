@@ -235,3 +235,27 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
   opacity: 0; pointer-events: none; transition: .25s ease; max-width: calc(100vw - 32px); z-index: 30;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- Archiv ---------- */
+.top-rechts { display: flex; align-items: center; gap: 6px; }
+.ar-suchleiste { padding: 0 16px 6px; }
+.ar-suchleiste input { width: 100%; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--card); color: var(--text); font: inherit; font-size: 16px; }
+.ar-chips { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 2px; scrollbar-width: none; }
+.ar-chips .chip { flex: none; }
+.ar-stand { font-size: 12px; margin: 6px 0 0; }
+.ar-doc { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 10px; }
+.ar-kopf { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.ar-kopf .muted { font-size: 12px; }
+.ar-nr { font: 600 12px/1.6 ui-monospace, Menlo, Consolas, monospace; background: var(--bg-2); border: 1px solid var(--line);
+  border-radius: 6px; padding: 0 6px; color: var(--accent); }
+.ar-betreff { margin-top: 2px; font-weight: 600; }
+.ar-kurz { margin-top: 4px; font-size: 14px; }
+.ar-meta { margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+.ar-fuss { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ar-tag { font: inherit; font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line);
+  background: transparent; color: var(--accent-2); cursor: pointer; }
+.ar-link { margin-left: auto; font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--bg-2); color: var(--text); text-decoration: none; cursor: pointer; }
+.ar-link + .ar-link { margin-left: 0; }
+.ar-nichts { text-align: center; padding-top: 6vh; }

@@ -1,8 +1,8 @@
 /* POSTFIX Service Worker: macht die App offline nutzbar. Bei jeder Änderung VERSION erhöhen. */
-const VERSION = 'postfix-0.8.1';
+const VERSION = 'postfix-0.9.0';
 const FILES = [
   './', 'index.html', 'styles.css', 'app.js', 'scanner.js', 'ocr.js', 'manifest.webmanifest',
-  'config.js', 'classify.js', 'onedrive.js', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
+  'config.js', 'classify.js', 'onedrive.js', 'archiv.js', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   'vendor/jspdf-4.2.1.umd.min.js', 'vendor/opencv-4.10.0.js',
 ];
 

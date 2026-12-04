@@ -1,0 +1,112 @@
+/* POSTFIX – Archiv am Handy: alle abgelegten Dokumente durchsuchen (Absender, Betreff, Nummer, Tags, Felder).
+ * Quelle ist die Datei archiv.json, die der Wächter am PC in OneDrive › POSTFIX pflegt.
+ * Ohne OneDrive-Verbindung wählt man sie einmal über „Archiv laden“ (Dateiauswahl → OneDrive → POSTFIX → archiv.json);
+ * mit Verbindung lädt die App sie selbst. Die Daten bleiben nur auf diesem Handy (localStorage). */
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const KEY = 'postfix-archiv';
+  const ampel = { rot: '🔴', gelb: '🟡', gruen: '🟢' };
+  const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const de = (i) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(i || ''); return m ? `${m[3]}.${m[2]}.${m[1]}` : ''; };
+  const heute = () => new Date().toISOString().slice(0, 10);
+
+  const FILTER = {
+    'Alle': () => true,
+    '⏰ Fristen': (d) => (d.frist || (d.felder && d.felder.kuendbar_bis)) && !d.erledigt,
+    '🔴 Handeln': (d) => d.ampel === 'rot' && !d.erledigt,
+    '🧾 Steuer': (d) => d.steuer,
+    '🛡️ Garantie': (d) => d.garantie_bis && d.garantie_bis >= heute(),
+    '✉️ Mail': (d) => d.quelle === 'mail',
+  };
+  let aktiv = 'Alle';
+  let archiv = null;
+
+  function laden() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; } }
+  function merken(a) {
+    if (!a || !Array.isArray(a.dokumente)) throw new Error('Das ist keine POSTFIX-Archivdatei (archiv.json).');
+    archiv = a;
+    try { localStorage.setItem(KEY, JSON.stringify(a)); } catch { /* zu groß – dann nur für diese Sitzung */ }
+  }
+
+  function fristVon(d) { return d.frist || (d.felder && d.felder.kuendbar_bis) || ''; }
+
+  function zeigen() {
+    const box = $('ar-liste');
+    const leer = $('ar-leer');
+    document.querySelectorAll('#ar-chips .chip').forEach((b) => b.classList.toggle('on', b.dataset.f === aktiv));
+    if (!archiv) { box.innerHTML = ''; leer.hidden = false; $('ar-stand').textContent = ''; return; }
+    leer.hidden = true;
+    const w = $('ar-suche').value.toLowerCase().split(/\s+/).filter(Boolean);
+    let l = archiv.dokumente.filter(FILTER[aktiv]).filter((d) => {
+      const t = [d.nr, d.datum, de(d.datum), d.absender, d.betreff, d.person, d.kategorie, d.kurz, d.was_tun, d.betrag,
+        (d.tags || []).map((x) => '#' + x).join(' '), Object.values(d.felder || {}).join(' '), d.datei].join(' ').toLowerCase();
+      return w.every((x) => t.includes(x));
+    });
+    if (aktiv === '⏰ Fristen') l = l.sort((a, b) => fristVon(a).localeCompare(fristVon(b)));
+    $('ar-stand').textContent = `${l.length} von ${archiv.dokumente.length} · Stand ${archiv.stand ? new Date(archiv.stand).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '?'}`;
+    const kannOeffnen = window.OneDrive && OneDrive.eingerichtet() && OneDrive.verbunden();
+    box.innerHTML = l.slice(0, 300).map((d, i) => {
+      const felder = Object.entries(d.felder || {}).filter(([k, v]) => v && k !== 'betrag')
+        .map(([k, v]) => `${esc(k.replace(/_/g, ' '))}: ${esc(/^\d{4}-\d{2}-\d{2}$/.test(v) ? de(v) : v)}`).join(' · ');
+      const ordner = d.datei.split('/').slice(0, -1).join(' › ');
+      const abgelaufen = d.frist && d.frist < heute() && !d.erledigt;
+      return `<article class="ar-doc">
+        <div class="ar-kopf">${d.nr ? `<span class="ar-nr">${esc(d.nr)}</span>` : ''}<span>${ampel[d.ampel] || ''}</span>
+          <b>${esc(d.absender || '?')}</b><span class="muted">${de(d.datum)}${d.person ? ' · ' + esc(d.person) : ''}</span></div>
+        <div class="ar-betreff">${esc(d.betreff || '')}</div>
+        ${d.kurz ? `<div class="ar-kurz">${esc(d.kurz)}</div>` : ''}
+        <div class="ar-meta">📁 ${esc(ordner)}${d.betrag ? ' · 💶 ' + esc(d.betrag) : ''}${d.frist ? ` · ${abgelaufen ? '⚠️' : '⏰'} ${de(d.frist)}${d.erledigt ? ' ✅' : ''}` : ''}${d.garantie_bis ? ' · 🛡️ ' + de(d.garantie_bis) : ''}${d.steuer ? ' · 🧾' : ''}${d.quelle === 'mail' ? ' · ✉️' : ''}</div>
+        ${felder ? `<div class="ar-meta">${felder}</div>` : ''}
+        <div class="ar-fuss">${(d.tags || []).map((t) => `<button class="ar-tag" data-tag="${esc(t)}">#${esc(t)}</button>`).join('')}
+          ${d.kalender && /^https:\/\/calendar\.google\.com\//.test(d.kalender) ? `<a class="ar-link" href="${esc(d.kalender)}" target="_blank" rel="noopener">📅</a>` : ''}
+          ${kannOeffnen && !d.fehlt ? `<button class="ar-link" data-oeffnen="${i}">📄 öffnen</button>` : ''}</div>
+      </article>`;
+    }).join('') || '<p class="muted ar-nichts">Nichts gefunden.</p>';
+    box.querySelectorAll('[data-tag]').forEach((b) => b.addEventListener('click', () => { $('ar-suche').value = '#' + b.dataset.tag; zeigen(); }));
+    box.querySelectorAll('[data-oeffnen]').forEach((b) => b.addEventListener('click', async () => {
+      const d = l[Number(b.dataset.oeffnen)];
+      try { window.open(await OneDrive.link(d.datei.split('/')), '_blank', 'noopener'); }
+      catch (e) { meldung('Öffnen ging nicht: ' + e.message); }
+    }));
+  }
+
+  function meldung(t) { const m = $('ar-meldung'); m.textContent = t; m.hidden = !t; }
+
+  async function vonOneDrive() {
+    if (!(window.OneDrive && OneDrive.eingerichtet() && OneDrive.verbunden())) return false;
+    try { merken(await OneDrive.lesen(['archiv.json'])); meldung(''); return true; }
+    catch (e) { meldung('Aus OneDrive laden ging nicht: ' + e.message); return false; }
+  }
+
+  async function oeffnen() {
+    archiv = archiv || laden();
+    document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === 'screen-archiv'));
+    zeigen();
+    if (await vonOneDrive()) zeigen();
+  }
+
+  function init() {
+    const chips = $('ar-chips');
+    for (const k of Object.keys(FILTER)) {
+      const b = document.createElement('button');
+      b.className = 'chip'; b.dataset.f = k; b.textContent = k;
+      b.addEventListener('click', () => { aktiv = k; zeigen(); });
+      chips.append(b);
+    }
+    $('btn-archiv').addEventListener('click', oeffnen);
+    $('ar-zurueck').addEventListener('click', () => {
+      document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === 'screen-home'));
+    });
+    $('ar-suche').addEventListener('input', zeigen);
+    $('ar-datei').addEventListener('change', async (e) => {
+      const f = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!f) return;
+      try { merken(JSON.parse(await f.text())); meldung(''); zeigen(); }
+      catch (err) { meldung(err instanceof SyntaxError ? 'Die Datei ist kein gültiges Archiv.' : err.message); }
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
