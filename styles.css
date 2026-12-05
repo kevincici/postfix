@@ -327,3 +327,16 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .punkte span { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
 .punkte span.an { background: var(--accent); }
 .danger-btn { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+
+/* ---------- Erledigt: mehrere Dokumente durchblättern ---------- */
+.fertig-zahl { font-weight: 700; color: var(--accent); }
+.doc-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 8px;
+  padding: 6px; border-radius: 999px; background: color-mix(in srgb, var(--salbei) 22%, var(--card)); }
+.doc-nav span { font-size: 14px; font-weight: 600; }
+.blaettern-klein { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  border: 1px solid var(--line); background: var(--card); color: var(--accent); }
+.blaettern-klein svg { width: 22px; height: 22px; }
+.blaettern-klein:hover:not(:disabled) { background: var(--accent); color: #fff; }
+.blaettern-klein:disabled { opacity: .3; cursor: default; }
+/* Beim Durchblättern oben festhalten, damit die Pfeile nicht springen */
+.sheet.oben { margin-top: max(16px, 6vh); }

@@ -679,6 +679,8 @@
     $('ab-vorschlag').hidden = welche !== 'vorschlag';
     $('ab-wahl').hidden = welche !== 'wahl';
     $('ab-fertig').hidden = welche !== 'fertig';
+    $('ab-doc-nav').hidden = true; $('ab-fertig-zahl').hidden = true;   // nur bei „angekommen“ wieder an
+    $('dlg-ablage').classList.remove('oben');
     $('ab-aktionen').hidden = welche !== 'vorschlag';
     $('ab-aktionen-fertig').hidden = welche !== 'fertig' && welche !== 'verfolgen';
     $('ab-fuss').hidden = welche === 'fertig' || welche === 'verfolgen';
@@ -906,8 +908,9 @@
         Classify.merken(ab.erkannt, ziel.kategorie, ziel.absender);
       }
       status('');
+      const seitenZahl = pages.length;
       pages.length = 0; renderList();          // sicher im Eingang → Seiten leeren
-      verfolgen(j.name, !!ziel);
+      verfolgen(j.name, !!ziel, seitenZahl);
     } catch (e) {
       status((e.message === 'Failed to fetch' ? 'Der Wächter antwortet nicht.' : e.message) + ' – nichts gespeichert, die Seiten bleiben erhalten.', true);
     } finally {
@@ -919,8 +922,8 @@
   function schritt(nr) {
     ['ab-s1', 'ab-s2', 'ab-s3'].forEach((id, i) => { $(id).className = i + 1 < nr ? 'erledigt' : (i + 1 === nr ? 'aktiv' : ''); });
   }
-  function verfolgen(name, bestaetigt) {
-    const meinAuftrag = verfolgt = { name, start: Date.now() };
+  function verfolgen(name, bestaetigt, seitenZahl) {
+    const meinAuftrag = verfolgt = { name, start: Date.now(), seitenZahl };
     ablageSicht('verfolgen');
     $('ab-s2').textContent = bestaetigt ? 'Wird in deinen Ordner gelegt …' : 'Claude liest und sortiert …';
     $('ab-verfolgen-text').textContent = bestaetigt ? 'Dauert nur ein paar Sekunden.'
@@ -930,9 +933,12 @@
       if (verfolgt !== meinAuftrag) return;
       let s;
       try { s = await (await fetch('/ablage/status?name=' + encodeURIComponent(name), { cache: 'no-store' })).json(); } catch { s = null; }
-      if (s && s.zustand === 'fertig') return angekommen(s);
+      if (s && s.zustand === 'fertig') return angekommen(s, meinAuftrag.seitenZahl);
       if (s && s.zustand === 'unbekannt' && Date.now() - meinAuftrag.start > 20000) {
-        return angekommen({ datei: null });
+        return angekommen({ datei: null }, meinAuftrag.seitenZahl);
+      }
+      if (s && s.geteilt) {
+        $('ab-s2').textContent = `${s.dokumente.length} Dokumente erkannt – ${s.fertig} von ${s.dokumente.length} abgelegt …`;
       }
       if (Date.now() - meinAuftrag.start > 15 * 60 * 1000) {
         $('ab-verfolgen-text').textContent = 'Dauert ungewöhnlich lange. Das Dokument liegt sicher im Eingang – schau später in OneDrive › POSTFIX › Übersicht.md.';
@@ -942,16 +948,41 @@
     };
     setTimeout(runde, 1500);
   }
-  function angekommen(s) {
+  // Ergebnis anzeigen. Wurde der Scan in mehrere Briefe geteilt, kommt jeder einzeln – mit Pfeilen blättern.
+  function angekommen(s, seitenZahl) {
     verfolgt = null;
     schritt(4);
+    ab.docs = s.dokumente && s.dokumente.length ? s.dokumente : [s];
+    ablageSicht('fertig');
+    const n = ab.docs.length;
+    const zahl = $('ab-fertig-zahl');
+    zahl.textContent = (seitenZahl ? `${seitenZahl} Seite${seitenZahl === 1 ? '' : 'n'} gescannt → ` : '')
+      + `${n} Dokument${n === 1 ? '' : 'e'} abgelegt`;
+    zahl.hidden = !(seitenZahl || n > 1);
+    zeigeDoc(0);
+    if (!$('dlg-ablage').open) {
+      const d = ab.docs[0], teile = d.datei ? d.datei.split('/').slice(0, -1) : [];
+      toast(n > 1 ? `${n} Dokumente einsortiert` : (d.datei ? 'Abgelegt in ' + teile.join(' › ') : 'Dokument einsortiert'));
+    }
+  }
+  function zeigeDoc(i) {
+    const n = ab.docs.length;
+    ab.docIdx = Math.max(0, Math.min(n - 1, i));
+    const s = ab.docs[ab.docIdx];
+    $('ab-doc-nav').hidden = n < 2;
+    $('dlg-ablage').classList.toggle('oben', n > 1);
+    $('ab-doc-nr').textContent = `Dokument ${ab.docIdx + 1} von ${n}` + (s.seiten ? ` · Seite${/[–-]/.test(s.seiten) ? 'n' : ''} ${s.seiten}` : '');
+    $('ab-doc-prev').disabled = ab.docIdx === 0;
+    $('ab-doc-next').disabled = ab.docIdx === n - 1;
     const teile = s.datei ? s.datei.split('/') : [];
     const datei = teile.pop();
-    $('ab-fertig-titel').textContent = s.wie === 'duplikat' ? 'Schon vorhanden – abgelegt als Duplikat in' : 'Abgelegt in';
+    $('ab-fertig-titel').textContent = s.zustand === 'laeuft' ? 'Wird noch einsortiert …'
+      : s.wie === 'duplikat' ? 'Schon vorhanden – abgelegt als Duplikat in' : 'Abgelegt in';
     $('ab-fertig-pfad').textContent = s.datei ? ['POSTFIX', ...teile].join(' › ') : 'POSTFIX (siehe Übersicht.md)';
     $('ab-fertig-name').textContent = datei || 'Sortiert – den genauen Ort zeigt die Übersicht.';
     const info = $('ab-fertig-info'); info.innerHTML = '';
     const zeile = (t) => { const p = document.createElement('p'); p.textContent = t; info.appendChild(p); };
+    if (s.betreff || s.absender) zeile('✉️ ' + [s.absender, s.betreff].filter(Boolean).join(' – '));
     if (s.nr) zeile('🔢 Nr. ' + s.nr + ' – aufs Papier-Original schreiben');
     if (s.kurz) zeile(({ rot: '🔴 ', gelb: '🟡 ', gruen: '🟢 ' }[s.ampel] || '') + s.kurz);
     if (s.was_tun && s.ampel !== 'gruen') zeile('👉 ' + s.was_tun);
@@ -959,9 +990,14 @@
     info.hidden = !info.childElementCount;
     $('ab-zeigen').hidden = !s.datei;
     ab.fertigDatei = s.datei;
-    ablageSicht('fertig');
-    if (!$('dlg-ablage').open) toast(s.datei ? 'Abgelegt in ' + teile.join(' › ') : 'Dokument einsortiert');
   }
+  $('ab-doc-prev').addEventListener('click', () => zeigeDoc(ab.docIdx - 1));
+  $('ab-doc-next').addEventListener('click', () => zeigeDoc(ab.docIdx + 1));
+  document.addEventListener('keydown', (e) => {
+    if (!$('dlg-ablage').open || $('ab-doc-nav').hidden) return;
+    if (e.key === 'ArrowLeft') zeigeDoc(ab.docIdx - 1);
+    else if (e.key === 'ArrowRight') zeigeDoc(ab.docIdx + 1);
+  });
   $('ab-zeigen').addEventListener('click', async () => {
     try {
       const j = await (await fetch('/ablage/zeigen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ datei: ab.fertigDatei }) })).json();
@@ -1185,7 +1221,16 @@
 
   /* ---------- Offline / Installierbar ---------- */
   if ('serviceWorker' in navigator && window.isSecureContext) {
-    navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Service Worker', e));
+    // Neue Version: sofort neu laden (wenn gerade keine Seiten in Arbeit sind), sonst Hinweis.
+    // Ohne das blieb nach einem Update erst einmal die alte Version aus dem Offline-Speicher sichtbar.
+    const hatteAlte = !!navigator.serviceWorker.controller;
+    let neuGeladen = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hatteAlte || neuGeladen) return;
+      if (!pages.length) { neuGeladen = true; location.reload(); }
+      else toast('Neue POSTFIX-Version da – nach dem Ablegen neu laden (F5).');
+    });
+    navigator.serviceWorker.register('sw.js').then((r) => r.update()).catch((e) => console.warn('Service Worker', e));
   }
 
   renderList();
