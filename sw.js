@@ -1,5 +1,5 @@
 /* POSTFIX Service Worker: macht die App offline nutzbar. Bei jeder Änderung VERSION erhöhen. */
-const VERSION = 'postfix-1.0.0';
+const VERSION = 'postfix-1.0.1';
 const FILES = [
   './', 'index.html', 'styles.css', 'app.js', 'scanner.js', 'ocr.js', 'manifest.webmanifest',
   'config.js', 'classify.js', 'onedrive.js', 'archiv.js', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
@@ -7,7 +7,8 @@ const FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // immer frisch vom Server holen (nicht aus dem Browser-Zwischenspeicher), sonst bleiben alte Dateien hängen
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys()
