@@ -45,13 +45,14 @@
     });
     if (aktiv === '⏰ Fristen') l = l.sort((a, b) => fristVon(a).localeCompare(fristVon(b)));
     $('ar-stand').textContent = `${l.length} von ${archiv.dokumente.length} · Stand ${archiv.stand ? new Date(archiv.stand).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '?'}`;
+    const amPc = location.port === '47812';   // App vom Wächter: Dateien liegen auf diesem PC
     const kannOeffnen = window.OneDrive && OneDrive.eingerichtet() && OneDrive.verbunden();
     box.innerHTML = l.slice(0, 300).map((d, i) => {
       const felder = Object.entries(d.felder || {}).filter(([k, v]) => v && k !== 'betrag')
         .map(([k, v]) => `${esc(k.replace(/_/g, ' '))}: ${esc(/^\d{4}-\d{2}-\d{2}$/.test(v) ? de(v) : v)}`).join(' · ');
       const ordner = d.datei.split('/').slice(0, -1).join(' › ');
       const abgelaufen = d.frist && d.frist < heute() && !d.erledigt;
-      return `<article class="ar-doc">
+      return `<article class="ar-doc${amPc && !d.fehlt ? ' klickbar' : ''}" data-i="${i}"${amPc && !d.fehlt ? ' title="Klicken: Ordner im Explorer öffnen, Brief markiert"' : ''}>
         <div class="ar-kopf">${d.nr ? `<span class="ar-nr">${esc(d.nr)}</span>` : ''}<span>${ampel[d.ampel] || ''}</span>
           <b>${esc(d.absender || '?')}</b><span class="muted">${de(d.datum)}${d.person ? ' · ' + esc(d.person) : ''}</span></div>
         <div class="ar-betreff">${esc(d.betreff || '')}</div>
@@ -60,7 +61,8 @@
         ${felder ? `<div class="ar-meta">${felder}</div>` : ''}
         <div class="ar-fuss">${(d.tags || []).map((t) => `<button class="ar-tag" data-tag="${esc(t)}">#${esc(t)}</button>`).join('')}
           ${d.kalender && /^https:\/\/calendar\.google\.com\//.test(d.kalender) ? `<a class="ar-link" href="${esc(d.kalender)}" target="_blank" rel="noopener">📅</a>` : ''}
-          ${kannOeffnen && !d.fehlt ? `<button class="ar-link" data-oeffnen="${i}">📄 öffnen</button>` : ''}</div>
+          ${amPc && !d.fehlt ? `<button class="ar-link" data-pc="zeigen">📂 Ordner zeigen</button><button class="ar-link" data-pc="oeffnen">📄 PDF öffnen</button>`
+            : kannOeffnen && !d.fehlt ? `<button class="ar-link" data-oeffnen="${i}">📄 öffnen</button>` : ''}</div>
       </article>`;
     }).join('') || '<p class="muted ar-nichts">Nichts gefunden.</p>';
     box.querySelectorAll('[data-tag]').forEach((b) => b.addEventListener('click', () => { $('ar-suche').value = '#' + b.dataset.tag; zeigen(); }));
@@ -69,6 +71,22 @@
       try { window.open(await OneDrive.link(d.datei.split('/')), '_blank', 'noopener'); }
       catch (e) { meldung('Öffnen ging nicht: ' + e.message); }
     }));
+    // Am PC: Klick auf den Brief öffnet den Ordner im Explorer (Brief markiert); „PDF öffnen“ öffnet ihn direkt
+    if (amPc) box.querySelectorAll('article.klickbar').forEach((a) => a.addEventListener('click', (e) => {
+      if (e.target.closest('a, button:not([data-pc])') || getSelection().toString()) return;   // Tags, Kalender, markierter Text
+      const knopf = e.target.closest('[data-pc]');
+      amPcZeigen(l[Number(a.dataset.i)].datei, knopf && knopf.dataset.pc === 'oeffnen');
+    }));
+  }
+
+  async function amPcZeigen(datei, aufmachen) {
+    try {
+      const r = await fetch(aufmachen ? '/ablage/oeffnen' : '/ablage/zeigen', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ datei }),
+      });
+      const j = await r.json();
+      meldung(j.ok ? '' : (j.fehler || 'Ging nicht.'));
+    } catch { meldung('Der Wächter antwortet nicht.'); }
   }
 
   function meldung(t) { const m = $('ar-meldung'); m.textContent = t; m.hidden = !t; }
