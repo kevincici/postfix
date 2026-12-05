@@ -891,7 +891,8 @@
 
   /* ---------- Echter Scanner am PC (wie die Windows-Scan-App) ---------- */
   // Spricht mit dem Scan-Dienst des Wächters auf diesem PC (werkzeuge/scan-dienst.js).
-  const SCAN_URL = 'http://127.0.0.1:47812';
+  // Läuft die App selbst vom Wächter (PC-Verknüpfung), ist es dieselbe Adresse.
+  const SCAN_URL = location.port === '47812' ? location.origin : 'http://127.0.0.1:47812';
   const sc = { liste: [], laeuft: false, einst: {} };
   try { sc.einst = JSON.parse(localStorage.getItem('postfix-scanner') || '{}'); } catch { sc.einst = {}; }
   const QUELLE_TEXT = { flachbett: 'Flachbett', einzug: 'Einzug', duplex: 'Beidseitig' };

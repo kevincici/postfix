@@ -1,5 +1,5 @@
 /* POSTFIX Service Worker: macht die App offline nutzbar. Bei jeder Änderung VERSION erhöhen. */
-const VERSION = 'postfix-1.0.1';
+const VERSION = 'postfix-1.0.2';
 const FILES = [
   './', 'index.html', 'styles.css', 'app.js', 'scanner.js', 'ocr.js', 'manifest.webmanifest',
   'config.js', 'classify.js', 'onedrive.js', 'archiv.js', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
@@ -19,6 +19,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
+  if (/^\/scanner(\/|$)/.test(url.pathname)) return;      // Scanner-Anfragen nie aus dem Speicher
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((hit) => {
     if (hit) return hit;
     return fetch(e.request).then((res) => {
