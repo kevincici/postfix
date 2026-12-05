@@ -296,3 +296,18 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
   #screen-home .bar .btn-ghost { padding: 0 12px; }
   .brand .sub { display: none; }
 }
+
+/* ---------- Ablage am PC: verfolgen, wo es landet ---------- */
+.pc-text { font-size: 14px; margin: 0; }
+.verfolgen { margin-top: 4px; }
+.schritte { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
+.schritte li { position: relative; padding-left: 34px; color: var(--muted); font-weight: 600; min-height: 24px; line-height: 24px; }
+.schritte li::before { content: ''; position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%;
+  border: 2px solid var(--line); box-sizing: border-box; }
+.schritte li.erledigt { color: var(--text); }
+.schritte li.erledigt::before { content: '✓'; background: var(--accent); border-color: var(--accent); color: #fff; font-size: 14px; text-align: center; line-height: 20px; }
+.schritte li.aktiv { color: var(--accent); }
+.schritte li.aktiv::before { border-color: var(--salbei); border-top-color: var(--accent); animation: spin .9s linear infinite; }
+.fertig-info { text-align: left; margin: 12px 0 4px; padding: 12px 14px; border-radius: var(--radius); font-size: 14px;
+  background: color-mix(in srgb, var(--salbei) 25%, var(--card)); border: 1px solid var(--salbei); }
+.fertig-info p { margin: 4px 0; }

@@ -223,6 +223,27 @@
     <p class="ocr-line" id="ab-ocr"></p>
     <button type="button" id="ab-skip" class="link-btn small" hidden>Nicht warten – ohne Suchtext</button>
 
+    <!-- Am PC: direkt in den Eingang, Claude sortiert, App zeigt wohin -->
+    <div id="ab-pc" class="vorschlag" hidden>
+      <p class="muted">Speichern in</p>
+      <p class="ordner-pfad statisch"><span class="ico">📥</span><span>POSTFIX › Eingang</span></p>
+      <p class="pc-text">Claude sortiert es <b>automatisch</b> in den passenden Ordner. Danach siehst du hier, <b>wo es gelandet ist</b>.</p>
+    </div>
+    <div class="sheet-actions" id="ab-aktionen-pc" hidden>
+      <button type="button" id="ab-pc-selbst" class="btn btn-ghost">Ordner selbst wählen</button>
+      <button type="button" id="ab-pc-eingang" class="btn btn-primary wide">In den Eingang speichern</button>
+    </div>
+
+    <!-- Am PC: verfolgen, bis es einsortiert ist -->
+    <div id="ab-verfolgen" class="verfolgen" hidden>
+      <ol class="schritte">
+        <li id="ab-s1">Im Eingang gespeichert</li>
+        <li id="ab-s2">Claude liest und sortiert …</li>
+        <li id="ab-s3">Abgelegt</li>
+      </ol>
+      <p class="muted" id="ab-verfolgen-text">Das dauert meist 1–3 Minuten. Du kannst das Fenster schließen – POSTFIX meldet sich, sobald es abgelegt ist.</p>
+    </div>
+
     <div id="ab-vorschlag" class="vorschlag">
       <p class="muted" id="ab-vorschlag-titel">Vorschlag</p>
       <button type="button" class="ordner-pfad" id="ab-pfad-btn" title="Ordner ändern">
@@ -249,6 +270,8 @@
       <p><b id="ab-fertig-titel">Abgelegt in</b></p>
       <p class="ordner-pfad statisch"><span class="ico">📁</span><span id="ab-fertig-pfad"></span></p>
       <p class="muted" id="ab-fertig-name"></p>
+      <div class="fertig-info" id="ab-fertig-info" hidden></div>
+      <button type="button" id="ab-zeigen" class="link-btn small" hidden>Im Explorer zeigen</button>
     </div>
 
     <p class="status" id="ab-status"></p>

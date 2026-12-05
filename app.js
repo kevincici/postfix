@@ -626,14 +626,21 @@
   /* ---------- In OneDrive ablegen: Vorschlag → Ja / anderer Ordner ---------- */
   const ab = { vorschlag: null, ziel: null, erkannt: '', wahlKat: null };
 
+  // App läuft am PC vom Wächter → kann direkt in den Eingang speichern
+  const lokalerPc = location.port === '47812';
+
   function ablageSicht(welche) {
+    $('ab-pc').hidden = welche !== 'pc';
+    $('ab-aktionen-pc').hidden = welche !== 'pc';
+    $('ab-verfolgen').hidden = welche !== 'verfolgen';
     $('ab-vorschlag').hidden = welche !== 'vorschlag';
     $('ab-wahl').hidden = welche !== 'wahl';
     $('ab-fertig').hidden = welche !== 'fertig';
     $('ab-aktionen').hidden = welche !== 'vorschlag';
-    $('ab-aktionen-fertig').hidden = welche !== 'fertig';
-    $('ab-fuss').hidden = welche === 'fertig';
-    $('ab-titel').textContent = welche === 'fertig' ? 'Erledigt' : 'In OneDrive ablegen';
+    $('ab-aktionen-fertig').hidden = welche !== 'fertig' && welche !== 'verfolgen';
+    $('ab-fuss').hidden = welche === 'fertig' || welche === 'verfolgen';
+    $('ab-titel').textContent = { fertig: 'Erledigt', verfolgen: 'Wird einsortiert …', pc: 'Speichern' }[welche] || (lokalerPc ? 'Ordner wählen' : 'In OneDrive ablegen');
+    $('ab-teilen').textContent = lokalerPc ? 'Woanders speichern …' : 'Nur teilen / herunterladen';
   }
   const pfadText = (z) => [z.kategorie, z.absender].filter(Boolean).join(' › ');
   function zeigeZiel() {
@@ -641,8 +648,9 @@
     const geaendert = ab.vorschlag && (ab.ziel.kategorie !== ab.vorschlag.kategorie || ab.ziel.absender !== ab.vorschlag.absender);
     $('ab-vorschlag-titel').textContent = geaendert ? 'Dein Ordner' : (ab.vorschlag && ab.vorschlag.gelernt ? 'Vorschlag (wie beim letzten Mal)' : 'Vorschlag');
     $('ab-frage').textContent = geaendert ? 'Hier ablegen?' : 'Passt dieser Ordner?';
-    $('ab-ja').textContent = !direktAblage() || OneDrive.verbunden() ? 'Ja, ablegen' : 'Ja – mit OneDrive verbinden';
-    $('ab-hinweis').textContent = direktAblage() ? '' : 'Danach im Teilen-Menü: OneDrive → POSTFIX › Eingang. Der PC legt es dann in diesen Ordner.';
+    $('ab-ja').textContent = lokalerPc || !direktAblage() || OneDrive.verbunden() ? 'Ja, ablegen' : 'Ja – mit OneDrive verbinden';
+    $('ab-hinweis').textContent = lokalerPc ? 'Wird direkt in diesen Ordner gelegt.'
+      : (direktAblage() ? '' : 'Danach im Teilen-Menü: OneDrive → POSTFIX › Eingang. Der PC legt es dann in diesen Ordner.');
   }
   function status(t, fehler) { $('ab-status').textContent = t || ''; $('ab-status').classList.toggle('fehler', !!fehler); }
 
@@ -662,13 +670,13 @@
     const offen = ocrPending();
     $('ab-ocr').textContent = offen ? `🔎 Text wird gelesen … noch ${offen} ${offen === 1 ? 'Seite' : 'Seiten'}` : '';
     $('ab-skip').hidden = !offen;
-    $('ab-ja').disabled = $('ab-nein').disabled = !!offen;
+    $('ab-ja').disabled = $('ab-nein').disabled = $('ab-pc-eingang').disabled = $('ab-pc-selbst').disabled = !!offen;
     if (!offen && !ab.vorschlag) vorschlagBerechnen();
   }
 
   function openAblage() {
     ab.vorschlag = null;
-    ablageSicht('vorschlag');
+    ablageSicht(lokalerPc ? 'pc' : 'vorschlag');
     status('');
     $('ab-pfad').textContent = '…';
     $('dlg-ablage').showModal();
@@ -680,7 +688,10 @@
     updateOcrStatus();
   });
   $('ab-abbrechen').addEventListener('click', () => $('dlg-ablage').close());
-  $('ab-teilen').addEventListener('click', () => { $('dlg-ablage').close(); openTeilen(); });
+  $('ab-teilen').addEventListener('click', () => {
+    if (lokalerPc) return woandersSpeichern();
+    $('dlg-ablage').close(); openTeilen();
+  });
   $('ab-schliessen').addEventListener('click', () => $('dlg-ablage').close());
   $('ab-neu').addEventListener('click', () => { pages.length = 0; renderList(); $('dlg-ablage').close(); });
 
@@ -762,6 +773,7 @@
   async function ablegen(nachAnmeldung) {
     const name = nachAnmeldung ? nachAnmeldung.name : dateiname();
     const ziel = nachAnmeldung ? nachAnmeldung.ziel : ab.ziel;
+    if (lokalerPc) return inDenEingang(name, ziel);
     if (!direktAblage()) return teilenMitZiel(ziel, name);
     if (!OneDrive.verbunden()) {
       // Seiten sichern, dann zur Microsoft-Anmeldung – danach geht es automatisch weiter
@@ -825,6 +837,118 @@
     status('');
     ablageSicht('fertig');
   }
+  /* ----- Am PC: direkt in OneDrive › POSTFIX › Eingang, dann verfolgen, wo es landet ----- */
+  $('ab-pc-eingang').addEventListener('click', () => inDenEingang(null, null));
+  $('ab-pc-selbst').addEventListener('click', () => { ablageSicht('vorschlag'); zeigeZiel(); status(''); });
+
+  function zeitName() {
+    const d = new Date(), z = (x) => String(x).padStart(2, '0');
+    return `Scan_${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.pdf`;
+  }
+
+  // ziel = null: Claude entscheidet. Sonst bestätigter Ordner (der Wächter legt genau dorthin).
+  async function inDenEingang(name, ziel) {
+    const knoepfe = ['ab-pc-eingang', 'ab-pc-selbst', 'ab-ja', 'ab-nein'];
+    knoepfe.forEach((k) => { $(k).disabled = true; });
+    status('PDF wird erstellt …');
+    await nextFrame();
+    try {
+      const blob = buildPdf();
+      const dateiName = ziel ? zielDateiname(ziel, name) : zeitName();
+      status('Wird im Eingang gespeichert …');
+      const r = await fetch('/ablage?name=' + encodeURIComponent(dateiName), { method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: blob });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.fehler || 'Speichern fehlgeschlagen');
+      if (ziel && ab.vorschlag && (ab.vorschlag.kategorie !== ziel.kategorie || ab.vorschlag.absender !== ziel.absender)) {
+        Classify.merken(ab.erkannt, ziel.kategorie, ziel.absender);
+      }
+      status('');
+      pages.length = 0; renderList();          // sicher im Eingang → Seiten leeren
+      verfolgen(j.name, !!ziel);
+    } catch (e) {
+      status((e.message === 'Failed to fetch' ? 'Der Wächter antwortet nicht.' : e.message) + ' – nichts gespeichert, die Seiten bleiben erhalten.', true);
+    } finally {
+      knoepfe.forEach((k) => { $(k).disabled = false; });
+    }
+  }
+
+  let verfolgt = null;
+  function schritt(nr) {
+    ['ab-s1', 'ab-s2', 'ab-s3'].forEach((id, i) => { $(id).className = i + 1 < nr ? 'erledigt' : (i + 1 === nr ? 'aktiv' : ''); });
+  }
+  function verfolgen(name, bestaetigt) {
+    const meinAuftrag = verfolgt = { name, start: Date.now() };
+    ablageSicht('verfolgen');
+    $('ab-s2').textContent = bestaetigt ? 'Wird in deinen Ordner gelegt …' : 'Claude liest und sortiert …';
+    $('ab-verfolgen-text').textContent = bestaetigt ? 'Dauert nur ein paar Sekunden.'
+      : 'Das dauert meist 1–3 Minuten. Du kannst das Fenster schließen – POSTFIX meldet sich, sobald es abgelegt ist.';
+    schritt(2);
+    const runde = async () => {
+      if (verfolgt !== meinAuftrag) return;
+      let s;
+      try { s = await (await fetch('/ablage/status?name=' + encodeURIComponent(name), { cache: 'no-store' })).json(); } catch { s = null; }
+      if (s && s.zustand === 'fertig') return angekommen(s);
+      if (s && s.zustand === 'unbekannt' && Date.now() - meinAuftrag.start > 20000) {
+        return angekommen({ datei: null });
+      }
+      if (Date.now() - meinAuftrag.start > 15 * 60 * 1000) {
+        $('ab-verfolgen-text').textContent = 'Dauert ungewöhnlich lange. Das Dokument liegt sicher im Eingang – schau später in OneDrive › POSTFIX › Übersicht.md.';
+        return;
+      }
+      setTimeout(runde, 3000);
+    };
+    setTimeout(runde, 1500);
+  }
+  function angekommen(s) {
+    verfolgt = null;
+    schritt(4);
+    const teile = s.datei ? s.datei.split('/') : [];
+    const datei = teile.pop();
+    $('ab-fertig-titel').textContent = s.wie === 'duplikat' ? 'Schon vorhanden – abgelegt als Duplikat in' : 'Abgelegt in';
+    $('ab-fertig-pfad').textContent = s.datei ? ['POSTFIX', ...teile].join(' › ') : 'POSTFIX (siehe Übersicht.md)';
+    $('ab-fertig-name').textContent = datei || 'Sortiert – den genauen Ort zeigt die Übersicht.';
+    const info = $('ab-fertig-info'); info.innerHTML = '';
+    const zeile = (t) => { const p = document.createElement('p'); p.textContent = t; info.appendChild(p); };
+    if (s.nr) zeile('🔢 Nr. ' + s.nr + ' – aufs Papier-Original schreiben');
+    if (s.kurz) zeile(({ rot: '🔴 ', gelb: '🟡 ', gruen: '🟢 ' }[s.ampel] || '') + s.kurz);
+    if (s.was_tun && s.ampel !== 'gruen') zeile('👉 ' + s.was_tun);
+    if (s.frist) zeile('⏰ bis ' + s.frist.split('-').reverse().join('.'));
+    info.hidden = !info.childElementCount;
+    $('ab-zeigen').hidden = !s.datei;
+    ab.fertigDatei = s.datei;
+    ablageSicht('fertig');
+    if (!$('dlg-ablage').open) toast(s.datei ? 'Abgelegt in ' + teile.join(' › ') : 'Dokument einsortiert');
+  }
+  $('ab-zeigen').addEventListener('click', async () => {
+    try {
+      const j = await (await fetch('/ablage/zeigen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ datei: ab.fertigDatei }) })).json();
+      if (!j.ok) toast(j.fehler);
+    } catch { toast('Der Wächter antwortet nicht.'); }
+  });
+
+  // „Woanders speichern …“: normaler Speichern-unter-Dialog von Windows
+  async function woandersSpeichern() {
+    const name = (ab.vorschlag && ab.vorschlag.dateiname) || defaultName();
+    let n = name.replace(/[\\/:*?"<>|]+/g, '-').trim(); if (!/\.pdf$/i.test(n)) n += '.pdf';
+    status('PDF wird erstellt …'); await nextFrame();
+    const blob = buildPdf();
+    if (window.showSaveFilePicker) {
+      try {
+        const h = await window.showSaveFilePicker({ suggestedName: n, types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] });
+        const w = await h.createWritable(); await w.write(blob); await w.close();
+        status('');
+        $('ab-fertig-titel').textContent = 'Gespeichert als';
+        $('ab-fertig-pfad').textContent = h.name;
+        $('ab-fertig-name').textContent = 'Dort, wo du es gewählt hast. Nicht in POSTFIX einsortiert.';
+        $('ab-fertig-info').hidden = true; $('ab-zeigen').hidden = true;
+        ablageSicht('fertig');
+        return;
+      } catch (e) { if (e.name === 'AbortError') { status(''); return; } }
+    }
+    herunterladen(blob, n);
+    status('Im Ordner „Downloads“ gespeichert.');
+  }
+
   function herunterladen(blob, name) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = name;
