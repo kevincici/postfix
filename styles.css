@@ -344,3 +344,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 /* Archiv am PC: Brief anklicken → Ordner im Explorer */
 .ar-doc.klickbar { cursor: pointer; transition: border-color .15s, box-shadow .15s; }
 .ar-doc.klickbar:hover { border-color: var(--accent); box-shadow: 0 4px 14px rgba(46,48,51,.12); }
+
+/* Versionsnummer im Kopf */
+.brand h1 .version { display: inline-block; vertical-align: middle; margin-left: 6px; padding: 2px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; letter-spacing: .02em; color: var(--accent);
+  background: color-mix(in srgb, var(--salbei) 35%, #fff); border: 1px solid var(--salbei); }

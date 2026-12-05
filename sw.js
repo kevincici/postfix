@@ -1,7 +1,8 @@
-/* POSTFIX Service Worker: macht die App offline nutzbar. Bei jeder Änderung VERSION erhöhen. */
-const VERSION = 'postfix-1.3.1';
+/* POSTFIX Service Worker: macht die App offline nutzbar. Version steht in version.js. */
+importScripts('version.js');
+const VERSION = 'postfix-' + self.POSTFIX_VERSION;
 const FILES = [
-  './', 'index.html', 'styles.css', 'app.js', 'scanner.js', 'ocr.js', 'manifest.webmanifest',
+  './', 'index.html', 'styles.css', 'app.js', 'scanner.js', 'ocr.js', 'manifest.webmanifest', 'version.js',
   'config.js', 'classify.js', 'onedrive.js', 'archiv.js', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   'vendor/jspdf-4.2.1.umd.min.js', 'vendor/opencv-4.10.0.js',
 ];
@@ -15,19 +16,21 @@ self.addEventListener('activate', (e) => {
     .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
-// Erst Speicher, sonst Netz. Eigene Dateien, die nachgeladen werden (z. B. Texterkennung), werden mitgespeichert.
+// Eigene App-Dateien (Seite, JS, CSS): ERST NETZ, nur offline aus dem Speicher → nie eine alte Version.
+// Große Bibliotheken (vendor/) und Bilder: erst Speicher (ändern sich nicht, sparen Datenvolumen).
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
+  if (url.origin !== self.location.origin) return;
   if (/^\/(scanner|ablage)(\/|$)/.test(url.pathname)) return;      // Scanner/Ablage nie aus dem Speicher
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((hit) => {
-    if (hit) return hit;
-    return fetch(e.request).then((res) => {
-      if (res.ok && url.origin === self.location.origin) {
-        const copy = res.clone();
-        caches.open(VERSION).then((c) => c.put(e.request, copy));
-      }
-      return res;
-    });
-  }));
+  const merken = (res) => {
+    if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); }
+    return res;
+  };
+  const ausSpeicher = () => caches.match(e.request, { ignoreSearch: true });
+  if (/\/(vendor|icons)\//.test(url.pathname)) {
+    e.respondWith(ausSpeicher().then((hit) => hit || fetch(e.request).then(merken)));
+  } else {
+    e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(merken).catch(() => ausSpeicher().then((hit) => hit || Response.error())));
+  }
 });

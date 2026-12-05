@@ -1221,7 +1221,7 @@
 
   /* ---------- Offline / Installierbar ---------- */
   if ('serviceWorker' in navigator && window.isSecureContext) {
-    // Neue Version: sofort neu laden (wenn gerade keine Seiten in Arbeit sind), sonst Hinweis.
+    // Neue Version (siehe version.js): sofort neu laden (wenn gerade keine Seiten in Arbeit sind), sonst Hinweis.
     // Ohne das blieb nach einem Update erst einmal die alte Version aus dem Offline-Speicher sichtbar.
     const hatteAlte = !!navigator.serviceWorker.controller;
     let neuGeladen = false;
@@ -1233,6 +1233,8 @@
     navigator.serviceWorker.register('sw.js').then((r) => r.update()).catch((e) => console.warn('Service Worker', e));
   }
 
+  $('app-version').textContent = 'v' + (window.POSTFIX_VERSION || '?');
+  $('app-version').title = 'POSTFIX-Version ' + (window.POSTFIX_VERSION || '?');
   renderList();
   window.__postfix = { pages }; // für Tests
 })();
