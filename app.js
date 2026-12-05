@@ -154,8 +154,8 @@
     }
   }
 
-  async function addPage(original, corners) {
-    const page = { id: nextId++, original, corners, rotation: 0, filter: 'doc' };
+  async function addPage(original, corners, filter = 'doc') {
+    const page = { id: nextId++, original, corners, rotation: 0, filter };
     page.warped = Scanner.warp(original, corners);
     render(page);
     pages.push(page);
@@ -433,7 +433,7 @@
     const zoom = 3 * geom.k, size = c.width / zoom;
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(editing.original, x - size / 2, y - size / 2, size, size, 0, 0, c.width, c.height);
-    ctx.strokeStyle = '#4fd1c5'; ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#4B5320'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(60, 48); ctx.lineTo(60, 72); ctx.moveTo(48, 60); ctx.lineTo(72, 60); ctx.stroke();
   }
 
@@ -888,6 +888,129 @@
       toast('Seiten wiederhergestellt');
     }
   })();
+
+  /* ---------- Echter Scanner am PC (wie die Windows-Scan-App) ---------- */
+  // Spricht mit dem Scan-Dienst des Wächters auf diesem PC (werkzeuge/scan-dienst.js).
+  const SCAN_URL = 'http://127.0.0.1:47812';
+  const sc = { liste: [], laeuft: false, einst: {} };
+  try { sc.einst = JSON.parse(localStorage.getItem('postfix-scanner') || '{}'); } catch { sc.einst = {}; }
+  const QUELLE_TEXT = { flachbett: 'Flachbett', einzug: 'Einzug', duplex: 'Beidseitig' };
+  const FARBE_TEXT = { farbe: 'Farbe', grau: 'Graustufen', sw: 'Schwarzweiß' };
+
+  function scStatus(t, fehler) { const el = $('sc-status'); el.textContent = t || ''; el.classList.toggle('fehler', !!fehler); }
+  function scMerken() { try { localStorage.setItem('postfix-scanner', JSON.stringify(sc.einst)); } catch { /* */ } }
+  async function scAnfrage(pfad, body) {
+    const r = await fetch(SCAN_URL + pfad, body
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+      : { cache: 'no-store' });
+    return r.json();
+  }
+
+  function scSeg(id, werte, texte, aktiv, onWahl) {
+    const box = $(id); box.innerHTML = '';
+    werte.forEach((w) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('role', 'radio'); b.textContent = texte[w] || w;
+      b.setAttribute('aria-checked', String(w === aktiv));
+      b.addEventListener('click', () => { onWahl(w); });
+      box.appendChild(b);
+    });
+  }
+
+  function scGeraet() { return sc.liste.find((s) => s.id === sc.einst.id) || sc.liste[0]; }
+
+  function scZeichnen() {
+    const g = scGeraet();
+    const da = !!g;
+    $('sc-optionen').hidden = !da;
+    $('sc-vorschau-btn').disabled = !da || sc.laeuft;
+    $('sc-scan').disabled = !da || sc.laeuft;
+    if (!da) return;
+    sc.einst.id = g.id;
+    const sel = $('sc-geraet'); sel.innerHTML = '';
+    sc.liste.forEach((s) => { const o = document.createElement('option'); o.value = s.id; o.textContent = s.name || 'Scanner'; o.selected = s.id === g.id; sel.appendChild(o); });
+    const quellen = g.quellen && g.quellen.length ? g.quellen : ['flachbett'];
+    if (!quellen.includes(sc.einst.quelle)) sc.einst.quelle = quellen[0];
+    scSeg('sc-quelle', quellen, QUELLE_TEXT, sc.einst.quelle, (w) => { sc.einst.quelle = w; scMerken(); scZeichnen(); });
+    if (!FARBE_TEXT[sc.einst.farbe]) sc.einst.farbe = 'farbe';
+    scSeg('sc-farbe', ['farbe', 'grau', 'sw'], FARBE_TEXT, sc.einst.farbe, (w) => { sc.einst.farbe = w; scMerken(); scZeichnen(); });
+    const dpis = g.dpi && g.dpi.length ? g.dpi : [150, 200, 300, 600];
+    if (!dpis.includes(Number(sc.einst.dpi))) sc.einst.dpi = dpis.includes(300) ? 300 : dpis[Math.floor(dpis.length / 2)];
+    const ds = $('sc-dpi'); ds.innerHTML = '';
+    dpis.forEach((d) => { const o = document.createElement('option'); o.value = d; o.textContent = `${d} dpi${d === 300 ? ' (empfohlen)' : ''}`; o.selected = d === Number(sc.einst.dpi); ds.appendChild(o); });
+    $('sc-vorschau-btn').hidden = sc.einst.quelle !== 'flachbett';
+    scMerken();
+  }
+
+  async function scLaden() {
+    $('sc-optionen').hidden = true; $('sc-keiner').hidden = true; $('sc-nicht-da').hidden = true;
+    scStatus('Scanner werden gesucht …');
+    try {
+      const r = await scAnfrage('/scanner');
+      if (!r.ok) throw new Error(r.fehler || 'Fehler');
+      sc.liste = r.scanner || [];
+      scStatus('');
+      if (!sc.liste.length) { $('sc-keiner').hidden = false; }
+      else {
+        const g = scGeraet();
+        if (g && g.hinweis) scStatus(g.hinweis, true);
+      }
+      scZeichnen();
+    } catch (e) {
+      sc.liste = []; scZeichnen();
+      scStatus('');
+      $('sc-nicht-da').hidden = false;
+    }
+  }
+
+  async function scLos(vorschau) {
+    if (sc.laeuft) return;
+    sc.laeuft = true; scZeichnen();
+    const g = scGeraet();
+    scStatus(vorschau ? 'Vorschau wird gescannt …' : (sc.einst.quelle === 'flachbett' ? 'Wird gescannt …' : 'Einzug wird gescannt …'));
+    if (!vorschau) busy(true, 'Wird gescannt …');
+    try {
+      const r = await scAnfrage('/scanner/scan', { id: g.id, quelle: sc.einst.quelle, farbe: sc.einst.farbe, dpi: Number(sc.einst.dpi), vorschau });
+      if (!r.ok) throw new Error(r.fehler || 'Scannen fehlgeschlagen');
+      if (vorschau) {
+        const img = $('sc-bild'); img.src = r.seiten[0]; img.hidden = false; $('sc-leer').hidden = true;
+        scStatus('Vorschau fertig. Liegt das Blatt richtig? Dann „Scannen“.');
+      } else {
+        let n = 0;
+        for (const url of r.seiten) {
+          busy(true, `Seite ${++n} von ${r.seiten.length} wird übernommen …`);
+          await nextFrame();
+          const blob = await (await fetch(url)).blob();
+          const c = await fileToCanvas(blob);
+          // Vom Scanner kommt schon ein sauberes, gerades Bild → so übernehmen (Filter später änderbar)
+          await addPage(c, Scanner.defaultCorners(c.width, c.height, 0), sc.einst.farbe === 'sw' ? 'bw' : 'color');
+        }
+        const img = $('sc-bild'); img.src = r.seiten[r.seiten.length - 1]; img.hidden = false; $('sc-leer').hidden = true;
+        busy(false);
+        scStatus(`✓ ${n} ${n === 1 ? 'Seite' : 'Seiten'} übernommen – insgesamt ${pages.length}. Nächstes Blatt einlegen oder „Fertig“.`);
+        $('sc-fertig-zahl').textContent = `Fertig (${pages.length})`;
+      }
+    } catch (e) {
+      busy(false);
+      scStatus(e.message === 'Failed to fetch' ? 'Der Scan-Dienst ist nicht erreichbar.' : e.message, true);
+    } finally {
+      sc.laeuft = false; scZeichnen();
+    }
+  }
+
+  $('btn-scanner').addEventListener('click', () => {
+    show('scanner');
+    $('sc-fertig-zahl').textContent = pages.length ? `Fertig (${pages.length})` : 'Fertig';
+    scLaden();
+  });
+  $('sc-zurueck').addEventListener('click', () => show('home'));
+  $('sc-fertig').addEventListener('click', () => show('home'));
+  $('sc-neu-suchen').addEventListener('click', scLaden);
+  $('sc-nochmal').addEventListener('click', scLaden);
+  $('sc-geraet').addEventListener('change', (e) => { sc.einst.id = e.target.value; scZeichnen(); });
+  $('sc-dpi').addEventListener('change', (e) => { sc.einst.dpi = Number(e.target.value); scMerken(); });
+  $('sc-vorschau-btn').addEventListener('click', () => scLos(true));
+  $('sc-scan').addEventListener('click', () => scLos(false));
 
   let weiterleiten = false;
   window.addEventListener('beforeunload', (e) => { if (pages.length && !weiterleiten) { e.preventDefault(); e.returnValue = ''; } });

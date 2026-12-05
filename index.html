@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>POSTFIX</title>
   <meta name="description" content="Post fotografieren, als PDF speichern, automatisch sortieren.">
-  <meta name="theme-color" content="#0f1420">
+  <meta name="theme-color" content="#4B5320">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="POSTFIX">
@@ -13,6 +13,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -23,7 +25,7 @@
         <img src="icons/icon.svg" alt="" width="36" height="36">
         <div>
           <h1>POSTFIX</h1>
-          <p class="sub">Post fotografieren · PDF · sortieren</p>
+          <p class="sub">Fotografieren · Scannen · PDF · sortieren</p>
         </div>
       </div>
       <div class="top-rechts">
@@ -38,7 +40,8 @@
           <svg viewBox="0 0 120 90" width="140"><rect x="22" y="8" width="64" height="80" rx="6" class="paper"/><path d="M34 26h40M34 36h40M34 46h28" class="lines"/><rect x="10" y="2" width="100" height="86" rx="10" class="frame"/></svg>
         </div>
         <h2>Neues Dokument</h2>
-        <p>Leg das Blatt auf einen dunklen Untergrund und fotografiere es von oben. POSTFIX findet die Ränder und zieht es gerade.</p>
+        <p><b>Fotografieren:</b> Blatt auf einen dunklen Untergrund legen und von oben aufnehmen – POSTFIX findet die Ränder und zieht es gerade.</p>
+        <p><b>Scanner:</b> am PC mit dem angeschlossenen Scanner scannen – Flachbett oder Einzug, Farbe, Graustufen oder Schwarzweiß.</p>
       </div>
 
       <ul id="pages" class="pages" aria-label="Seiten"></ul>
@@ -50,15 +53,62 @@
         <svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z M4 15l4-4 4 4 3-3 5 5" /></svg>
         <span>Galerie</span>
       </label>
-      <button id="btn-shutter" class="btn btn-shutter" title="Scannen">
+      <button id="btn-shutter" class="btn btn-shutter" title="Fotografieren (Kamera)">
         <span class="shutter-ring"></span>
-        <span class="sr">Scannen</span>
+        <span class="sr">Fotografieren</span>
+      </button>
+      <button id="btn-scanner" class="btn btn-ghost" title="Mit dem Scanner am PC scannen" aria-label="Scanner">
+        <svg viewBox="0 0 24 24"><path d="M3 14h18v5H3z M6 14l2-8h8l2 8 M7 17h4"/></svg>
+        <span>Scanner</span>
       </button>
       <input id="in-camera" type="file" accept="image/*" capture="environment" hidden>
       <button id="btn-finish" class="btn btn-primary" disabled>
         <svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z M14 2v6h6 M9 14l2 2 4-4"/></svg>
         <span>PDF</span>
       </button>
+    </footer>
+  </section>
+
+  <!-- ===== Echter Scanner am PC (wie die Windows-Scan-App) ===== -->
+  <section id="screen-scanner" class="screen">
+    <header class="top">
+      <button id="sc-zurueck" class="icon-btn" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2 class="title">Scanner</h2>
+      <button id="sc-neu-suchen" class="link-btn small" title="Scanner erneut suchen">Neu suchen</button>
+    </header>
+    <main class="content sc-layout">
+      <div class="sc-einstellungen">
+        <div id="sc-nicht-da" class="sc-box" hidden>
+          <h3>Scanner-Dienst nicht erreichbar</h3>
+          <p>Der Scanner funktioniert nur <b>am PC</b>, an dem der Scanner hängt und der POSTFIX-Wächter läuft (startet mit Windows).
+          Am Handy bitte <b>Fotografieren</b> benutzen.</p>
+          <p class="muted">Fragt der Browser, ob POSTFIX auf Geräte im lokalen Netzwerk zugreifen darf: <b>Zulassen</b>.</p>
+          <button type="button" id="sc-nochmal" class="btn btn-ghost small">Erneut versuchen</button>
+        </div>
+        <div id="sc-keiner" class="sc-box" hidden>
+          <h3>Kein Scanner gefunden</h3>
+          <p>Scanner einschalten und per USB oder WLAN verbinden. Er muss unter Windows › Einstellungen › Drucker &amp; Scanner auftauchen. Dann <b>Neu suchen</b>.</p>
+        </div>
+        <div id="sc-optionen" hidden>
+          <label class="field"><span>Scanner</span><select id="sc-geraet"></select></label>
+          <div class="field"><span>Quelle</span><div class="seg sc-seg" id="sc-quelle" role="radiogroup" aria-label="Quelle"></div></div>
+          <div class="field"><span>Farbmodus</span><div class="seg sc-seg" id="sc-farbe" role="radiogroup" aria-label="Farbmodus"></div></div>
+          <label class="field"><span>Auflösung</span><select id="sc-dpi"></select></label>
+          <p class="muted">Dateityp: PDF (mehrere Seiten möglich). Gespeichert wird wie gewohnt über <b>PDF</b> → Ordner-Vorschlag.</p>
+        </div>
+        <p class="status" id="sc-status"></p>
+      </div>
+      <div class="sc-vorschau">
+        <div id="sc-leer" class="sc-leer">Vorschau</div>
+        <img id="sc-bild" alt="Gescannte Seite" hidden>
+      </div>
+    </main>
+    <footer class="bar">
+      <button id="sc-vorschau-btn" class="btn btn-ghost" disabled>Vorschau</button>
+      <button id="sc-scan" class="btn btn-primary wide" disabled>
+        <svg viewBox="0 0 24 24"><path d="M3 14h18v5H3z M6 14l2-8h8l2 8 M7 17h4"/></svg><span>Scannen</span>
+      </button>
+      <button id="sc-fertig" class="btn btn-ghost"><span id="sc-fertig-zahl">Fertig</span></button>
     </footer>
   </section>
 
