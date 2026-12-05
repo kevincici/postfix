@@ -484,14 +484,54 @@
   });
 
   /* ---------- Einzelne Seite ---------- */
+  // Ganze Seite einpassen (nie abschneiden)
+  function pageEinpassen() {
+    const c = $('page-canvas'), st = $('page-stage');
+    if (!c.width || !st.clientWidth) return;
+    const k = Math.min((st.clientWidth - 8) / c.width, (st.clientHeight - 8) / c.height);
+    c.style.width = Math.floor(c.width * k) + 'px';
+    c.style.height = Math.floor(c.height * k) + 'px';
+  }
   function drawPage() {
     const c = $('page-canvas'), r = viewing.rendered;
     c.width = r.width; c.height = r.height;
     c.getContext('2d').drawImage(r, 0, 0);
-    $('page-title').textContent = `Seite ${pages.indexOf(viewing) + 1} von ${pages.length}`;
+    const i = pages.indexOf(viewing);
+    $('page-title').textContent = `Seite ${i + 1} von ${pages.length}`;
+    $('page-prev').hidden = i <= 0;
+    $('page-next').hidden = i >= pages.length - 1;
+    const pk = $('page-punkte'); pk.innerHTML = '';
+    if (pages.length > 1) pages.forEach((_, j) => { const s = document.createElement('span'); if (j === i) s.className = 'an'; pk.appendChild(s); });
     document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.filter === viewing.filter)));
+    requestAnimationFrame(pageEinpassen);
   }
   function openPage(p) { viewing = p; show('page'); drawPage(); }
+  function blaettern(d) {
+    const j = pages.indexOf(viewing) + d;
+    if (j < 0 || j >= pages.length) return;
+    viewing = pages[j]; drawPage();
+  }
+  $('page-prev').addEventListener('click', () => blaettern(-1));
+  $('page-next').addEventListener('click', () => blaettern(1));
+  window.addEventListener('resize', () => { if ($('screen-page').classList.contains('active')) pageEinpassen(); });
+  // Pfeiltasten am PC
+  document.addEventListener('keydown', (e) => {
+    if (!$('screen-page').classList.contains('active') || document.querySelector('dialog[open]')) return;
+    if (e.key === 'ArrowLeft') blaettern(-1);
+    else if (e.key === 'ArrowRight') blaettern(1);
+    else if (e.key === 'Delete') $('page-delete').click();
+  });
+  // Wischen am Handy
+  (() => {
+    let x0 = null;
+    const st = $('page-stage');
+    st.addEventListener('pointerdown', (e) => { x0 = e.clientX; });
+    st.addEventListener('pointerup', (e) => {
+      if (x0 === null) return;
+      const dx = e.clientX - x0; x0 = null;
+      if (Math.abs(dx) > 60) blaettern(dx < 0 ? 1 : -1);
+    });
+  })();
 
   document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', async () => {
     if (viewing.filter === b.dataset.filter) return;
@@ -509,11 +549,14 @@
     show('edit');
   });
   $('page-delete').addEventListener('click', () => {
-    if (!confirm('Diese Seite löschen?')) return;
-    pages.splice(pages.indexOf(viewing), 1);
-    viewing = null;
+    const i = pages.indexOf(viewing);
+    if (!confirm(`Seite ${i + 1} löschen?`)) return;
+    pages.splice(i, 1);
     renderList();
-    show('home');
+    toast(`Seite ${i + 1} gelöscht`);
+    if (!pages.length) { viewing = null; show('home'); return; }
+    viewing = pages[Math.min(i, pages.length - 1)];   // gleich die nächste Seite zeigen
+    drawPage();
   });
   $('page-back').addEventListener('click', () => show('home'));
   $('page-done').addEventListener('click', () => show('home'));

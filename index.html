@@ -183,9 +183,14 @@
     <header class="top">
       <button id="page-back" class="icon-btn" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
       <h2 class="title" id="page-title">Seite</h2>
-      <button id="page-delete" class="icon-btn danger" aria-label="Seite löschen"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button>
+      <button id="page-delete" class="btn btn-ghost small danger-btn" aria-label="Seite löschen"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg><span>Löschen</span></button>
     </header>
-    <div class="stage"><canvas id="page-canvas"></canvas></div>
+    <div class="stage page-stage" id="page-stage">
+      <canvas id="page-canvas"></canvas>
+      <button id="page-prev" class="blaettern links" aria-label="Vorherige Seite"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button id="page-next" class="blaettern rechts" aria-label="Nächste Seite"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <div class="punkte" id="page-punkte" aria-hidden="true"></div>
     <div class="seg" role="radiogroup" aria-label="Filter">
       <button data-filter="doc" role="radio">Scan</button>
       <button data-filter="bw" role="radio">S/W</button>

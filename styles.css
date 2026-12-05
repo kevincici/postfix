@@ -311,3 +311,19 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .fertig-info { text-align: left; margin: 12px 0 4px; padding: 12px 14px; border-radius: var(--radius); font-size: 14px;
   background: color-mix(in srgb, var(--salbei) 25%, var(--card)); border: 1px solid var(--salbei); }
 .fertig-info p { margin: 4px 0; }
+
+/* ---------- Seitenansicht: ganze Seite, blättern ---------- */
+.page-stage { display: flex; align-items: center; justify-content: center; overflow: hidden; touch-action: pan-y; }
+.page-stage canvas { max-width: none; max-height: none; background: #fff; }
+.blaettern {
+  position: absolute; top: 50%; transform: translateY(-50%); width: 48px; height: 48px; border-radius: 50%;
+  display: grid; place-items: center; cursor: pointer; border: 1px solid var(--line);
+  background: rgba(255,255,255,.92); color: var(--accent); box-shadow: 0 4px 14px rgba(46,48,51,.2);
+}
+.blaettern svg { width: 26px; height: 26px; }
+.blaettern.links { left: 4px; } .blaettern.rechts { right: 4px; }
+.blaettern:hover { background: var(--accent); color: #fff; }
+.punkte { display: flex; justify-content: center; gap: 6px; margin-top: 10px; min-height: 8px; }
+.punkte span { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.punkte span.an { background: var(--accent); }
+.danger-btn { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
