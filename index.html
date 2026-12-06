@@ -30,11 +30,14 @@
       </div>
       <div class="top-rechts">
         <span id="cv-status" class="pill">Scanner lädt …</span>
+        <button id="btn-konto" class="icon-btn" aria-label="Kontoauszüge einlesen" title="Kontoauszüge einlesen"><svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></svg></button>
+        <button id="btn-dashboard" class="icon-btn" aria-label="Dashboard: Einnahmen, Ausgaben, Abos" title="Dashboard: Einnahmen, Ausgaben, Abos"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg></button>
         <button id="btn-archiv" class="icon-btn" aria-label="Archiv durchsuchen" title="Archiv durchsuchen"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button>
       </div>
     </header>
 
     <main class="content">
+      <button class="erinnerung" id="home-erinnerung" hidden></button>
       <div id="empty" class="empty">
         <div class="empty-art" aria-hidden="true">
           <svg viewBox="0 0 120 90" width="140"><rect x="22" y="8" width="64" height="80" rx="6" class="paper"/><path d="M34 26h40M34 36h40M34 46h28" class="lines"/><rect x="10" y="2" width="100" height="86" rx="10" class="frame"/></svg>
@@ -135,6 +138,155 @@
         <p>Die Nummer (z. B. <b>2026-12-001</b>) steht auch auf dem Papier-Original.</p>
       </div>
       <div id="ar-liste"></div>
+    </main>
+  </section>
+
+  <!-- ===== Dashboard: Einnahmen, Ausgaben, Abos, Fristen ===== -->
+  <section id="screen-dashboard" class="screen">
+    <header class="top">
+      <button id="db-zurueck" class="icon-btn" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2 class="title">Dashboard</h2>
+      <label class="link-btn small" title="archiv.json aus OneDrive › POSTFIX wählen">
+        <input id="db-datei" type="file" accept=".json,application/json" hidden>Archiv laden
+      </label>
+    </header>
+    <main class="content db">
+      <div id="db-leer" class="empty" hidden>
+        <h2>Noch keine Daten</h2>
+        <p>Das Dashboard rechnet aus dem Archiv. Tippe oben auf <b>Archiv laden</b> und wähle in <b>OneDrive › POSTFIX</b> die Datei <b>archiv.json</b>.
+        Am PC lädt es sich von selbst.</p>
+        <p class="status" id="db-problem" hidden></p>
+      </div>
+      <div id="db-inhalt" hidden>
+        <div class="db-filter" role="group" aria-label="Filter">
+          <div class="db-f-zeile"><span class="db-f-label">Jahr</span><div class="db-seg" id="db-jahre" role="radiogroup" aria-label="Jahr"></div></div>
+          <div class="db-f-zeile" id="db-personen-zeile"><span class="db-f-label">Person</span><div class="db-seg" id="db-personen" role="radiogroup" aria-label="Person"></div></div>
+        </div>
+        <button class="erinnerung" id="db-erinnerung" hidden></button>
+
+        <nav class="db-tabs" id="db-tabs" role="tablist" aria-label="Bereich wählen">
+          <button role="tab" data-ansicht="alle"><span>🗂️ Alles</span><small>alle Bereiche</small></button>
+          <button role="tab" data-ansicht="geld" class="t-geld"><span>💶 Geld &amp; Zahlungen</span><small id="db-sprung-geld"></small></button>
+          <button role="tab" data-ansicht="post" class="t-post"><span>📬 Post &amp; Dokumente</span><small id="db-sprung-post"></small></button>
+          <button role="tab" data-ansicht="mail" class="t-mail"><span>✉️ E-Mails</span><small id="db-sprung-mail"></small></button>
+        </nav>
+
+        <!-- ===== Geld & Zahlungen: Konto + Beträge aus Briefen ===== -->
+        <div class="db-bereich geld" id="db-geld">
+          <div class="db-bereich-kopf"><h2>💶 Geld &amp; Zahlungen</h2><p class="muted">Einnahmen, Ausgaben, Fixkosten, Abos – aus dem Konto und den Beträgen in Briefen (nichts doppelt).</p></div>
+          <div class="db-kacheln" id="db-kacheln"></div>
+          <p class="muted db-hinweis" id="db-hinweis" hidden></p>
+
+          <section class="db-karte"><h3>Ein Monat im Schnitt</h3><div id="db-schnitt"></div></section>
+
+          <section class="db-karte" id="db-monate-box">
+            <div class="db-karte-kopf"><h3>Monat für Monat</h3>
+              <div class="db-legende"><span><i class="db-punkt ein"></i>Einnahmen</span><span><i class="db-punkt aus"></i>Ausgaben</span></div></div>
+            <div class="db-diagramm" id="db-diagramm"></div>
+            <div class="db-tip" id="db-tip" hidden></div>
+            <details class="db-details"><summary>Als Tabelle</summary><table class="db-tab" id="db-tabelle"></table></details>
+          </section>
+
+          <div class="db-zwei">
+            <section class="db-karte"><h3>Woher kommt Geld</h3><div id="db-woher"></div></section>
+            <section class="db-karte"><h3>Wofür geht Geld</h3><div id="db-wofuer"></div></section>
+          </div>
+
+          <div class="db-zwei">
+            <section class="db-karte"><h3>📌 Fixkosten</h3><p class="muted db-unter">Was jeden Monat sicher weggeht. Haken setzen oder entfernen – du entscheidest.</p><div id="db-fix"></div></section>
+            <section class="db-karte"><h3>💰 Sparplan</h3><div id="db-spar"></div></section>
+          </div>
+
+          <section class="db-karte"><h3>Abos &amp; Verträge · Abo-Check</h3><div id="db-abocheck"></div><div id="db-abos"></div></section>
+
+          <section class="db-karte"><h3>🔁 Eigene Konten &amp; Umbuchungen</h3>
+            <p class="muted db-unter">Geld zwischen deinen eigenen Konten (z. B. aufs Tagesgeld) – zählt weder als Einnahme noch als Ausgabe. Antippen zeigt jede Buchung.</p>
+            <div id="db-eigen"></div></section>
+          <section class="db-karte"><h3>Nach Absender</h3><p class="muted db-unter">Antippen öffnet die Briefe im Archiv.</p><div id="db-absender"></div></section>
+        </div>
+
+        <!-- ===== Post & Dokumente: Briefe, Mails, Fristen, Garantien ===== -->
+        <div class="db-bereich post" id="db-post">
+          <div class="db-bereich-kopf"><h2>📬 Post &amp; Dokumente</h2><p class="muted">Was in Briefen und Mails steht: Fristen, Garantien, neueste Post.</p></div>
+          <div class="db-kacheln" id="db-post-kacheln"></div>
+
+          <div class="db-zwei">
+            <section class="db-karte"><h3>⏰ Nächste Fristen</h3><div id="db-fristen"></div></section>
+            <section class="db-karte"><h3>🛡️ Garantien</h3><div id="db-garantien"></div></section>
+          </div>
+
+          <section class="db-karte"><h3>📄 Neueste Post</h3><p class="muted db-unter">Antippen öffnet das Dokument im Archiv.</p><div id="db-neu"></div></section>
+        </div>
+
+        <!-- ===== E-Mails: Yahoo, Gmail ===== -->
+        <div class="db-bereich mail" id="db-mail">
+          <div class="db-bereich-kopf"><h2>✉️ E-Mails</h2><p class="muted">Wichtige Mails aus Yahoo und Gmail – der PC holt sie ab, sortiert sie wie Briefe in OneDrive ein und rechnet Beträge mit.</p></div>
+          <div class="db-kacheln" id="db-mail-kacheln"></div>
+          <section class="db-karte"><h3>📮 Postfächer</h3><div id="db-postfaecher"></div></section>
+          <section class="db-karte"><h3>📨 Neueste Mails</h3><p class="muted db-unter">Antippen öffnet das Dokument im Archiv.</p><div id="db-mails"></div></section>
+          <section class="db-karte db-mail">
+            <h3>So kommen Mails rein</h3>
+            <p><b>Yahoo:</b> in Yahoo einen Ordner <b>POSTFIX</b> anlegen und wichtige Mails hineinziehen – oder einen Filter („Wenn Absender … → in Ordner POSTFIX verschieben“). Einmal einrichten: <b>Yahoo einrichten.cmd</b>.</p>
+            <p><b>Gmail:</b> das Label <b>POSTFIX</b> vergeben (gern per Filter). Einmal einrichten: <b>Mail einrichten.cmd</b>.</p>
+            <p class="muted">Der PC schaut alle 5 Minuten nach. Die Mails bleiben unverändert – POSTFIX liest nur, löscht nichts und sendet nichts. <span id="db-quellen"></span></p>
+          </section>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <!-- ===== Kontoauszüge: CSV aus dem Online-Banking einlesen ===== -->
+  <section id="screen-konto" class="screen">
+    <header class="top">
+      <button id="ka-zurueck" class="icon-btn" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2 class="title">Kontoauszüge</h2>
+      <span class="ka-platz"></span>
+    </header>
+    <main class="content db ka">
+      <div class="erinnerung" id="ka-erinnerung" hidden></div>
+      <p class="muted ka-naechster" id="ka-naechster"></p>
+      <section class="db-karte ka-neu" id="ka-ablage">
+        <svg viewBox="0 0 24 24" class="ka-symbol"><path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></svg>
+        <h3>Kontoauszug einlesen</h3>
+        <p>CSV-Datei aus dem Online-Banking hierher ziehen oder wählen.</p>
+        <label class="btn-klein voll"><input id="db-csv" type="file" accept=".csv,text/csv,.txt,text/plain" hidden>CSV-Datei wählen</label>
+        <p class="muted ka-ordner" id="ka-ordner"></p>
+      </section>
+
+      <section class="db-karte" id="db-import" hidden>
+        <h3>Prüfen und zuordnen</h3>
+        <p id="db-imp-info"></p>
+        <div class="db-felder">
+          <label>Bank<input id="db-imp-bank" placeholder="Commerzbank" autocomplete="off"></label>
+          <label>Letzte 4 Ziffern der IBAN<input id="db-imp-konto" inputmode="numeric" maxlength="4" placeholder="1234" autocomplete="off"></label>
+          <label>Wem gehört das Konto?<select id="db-imp-person-wahl"></select>
+            <input id="db-imp-person" placeholder="Name eingeben" autocomplete="off" hidden></label>
+          <label>Bezeichnung<input id="db-imp-name" placeholder="Girokonto" autocomplete="off"></label>
+        </div>
+        <p class="muted db-unter" id="db-imp-konto-hinweis" hidden>Die Datei nennt kein eigenes Konto – bitte die letzten 4 Ziffern selbst eintragen.</p>
+        <details class="db-details"><summary>Die neuesten Buchungen ansehen</summary><table class="db-tab db-tab-links" id="db-imp-vorschau"></table></details>
+        <p class="muted db-unter">Denselben Zeitraum nochmal einlesen schadet nicht: die Buchungen werden ersetzt, nicht verdoppelt.</p>
+        <div class="db-knoepfe"><button class="btn-klein voll" id="db-imp-ok">Einlesen</button><button class="link-btn small" id="db-imp-abbruch">Abbrechen</button></div>
+      </section>
+      <p class="status ka-meldung" id="db-konto-meldung" hidden></p>
+
+      <section class="db-karte" id="ka-wartend-box" hidden><h3>⏳ Wartet auf Zuordnung</h3>
+        <p class="muted db-unter">Liegt im Ordner Kontoauszüge, das Konto ist aber noch unbekannt.</p><div id="ka-wartend"></div></section>
+
+      <section class="db-karte"><h3>Konten</h3><div id="db-konten"></div></section>
+      <section class="db-karte"><h3>Eingelesene Auszüge</h3><div id="ka-liste"></div></section>
+      <section class="db-karte" id="db-abgleich-box" hidden><h3>Briefe ↔ Konto</h3><div id="db-abgleich"></div></section>
+
+      <section class="db-karte"><details class="db-details ka-hilfe"><summary>So kommst du an die CSV (Commerzbank)</summary>
+        <ol class="db-anleitung">
+          <li>Am PC im Browser im Online-Banking anmelden.</li>
+          <li>Das Konto öffnen → <b>Umsätze</b>.</li>
+          <li>Zeitraum wählen (z. B. 01.01. bis heute) und die Liste <b>exportieren / herunterladen</b> – Format <b>CSV</b>.</li>
+          <li>Datei hierher ziehen – oder in <b>OneDrive › POSTFIX › Kontoauszüge</b> legen: der PC liest sie dann von selbst ein.</li>
+        </ol>
+        <p class="muted">Für jedes Konto einzeln (deins, das deiner Frau). Gelesen wird nur auf deinem Gerät bzw. PC – keine KI, nichts ins Internet. Ins Dashboard kommen die Buchungen ohne IBAN.
+        In Monaten mit Kontoauszug zählt das Dashboard das Konto, Briefe sind dann Belege – nichts wird doppelt gezählt.</p>
+      </details></section>
     </main>
   </section>
 
@@ -311,6 +463,9 @@
   <script src="classify.js"></script>
   <script src="onedrive.js"></script>
   <script src="archiv.js"></script>
+  <script src="konto.js"></script>
+  <script src="dashboard.js"></script>
+  <script src="kontoauszuege.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

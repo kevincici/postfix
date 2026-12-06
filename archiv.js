@@ -13,7 +13,7 @@
 
   const FILTER = {
     'Alle': () => true,
-    '⏰ Fristen': (d) => (d.frist || (d.felder && d.felder.kuendbar_bis)) && !d.erledigt,
+    '⏰ Fristen': (d) => !!fristVon(d) && !d.erledigt,
     '🔴 Handeln': (d) => d.ampel === 'rot' && !d.erledigt,
     '🧾 Steuer': (d) => d.steuer,
     '🛡️ Garantie': (d) => d.garantie_bis && d.garantie_bis >= heute(),
@@ -21,6 +21,7 @@
   };
   let aktiv = 'Alle';
   let archiv = null;
+  let problem = '';      // warum das Archiv am PC nicht geladen werden konnte (für Dashboard)
 
   function laden() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; } }
   function merken(a) {
@@ -29,7 +30,11 @@
     try { localStorage.setItem(KEY, JSON.stringify(a)); } catch { /* zu groß – dann nur für diese Sitzung */ }
   }
 
-  function fristVon(d) { return d.frist || (d.felder && d.felder.kuendbar_bis) || ''; }
+  function fristVon(d) {   // auch „… bis 15.01.2027“ in „Was tun“ (ältere Einträge ohne Feld frist)
+    if (d.frist || (d.felder && d.felder.kuendbar_bis)) return d.frist || d.felder.kuendbar_bis;
+    const m = /bis\s+(?:zum\s+)?(\d{1,2})\.(\d{1,2})\.(\d{4})/i.exec(d.was_tun || '');
+    return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : '';
+  }
 
   function zeigen() {
     const box = $('ar-liste');
@@ -97,12 +102,42 @@
     catch (e) { meldung('Aus OneDrive laden ging nicht: ' + e.message); return false; }
   }
 
-  async function oeffnen() {
+  // Am PC (App vom Wächter): archiv.json direkt vom Wächter holen – kein „Archiv laden“ nötig
+  async function vomPc() {
+    if (location.port !== '47812') return false;
+    try {
+      const r = await fetch('/ablage/archiv', { cache: 'no-store' });
+      if (r.status === 404) { problem = 'Der Wächter läuft noch mit einer alten Version – bitte den PC neu starten (oder den Wächter neu starten).'; return false; }
+      const j = await r.json();
+      if (!j.ok) { problem = j.fehler || ''; return false; }
+      problem = ''; merken(j.archiv); meldung(''); return true;
+    } catch { problem = 'Der Wächter antwortet nicht – bitte den PC neu starten.'; return false; }
+  }
+
+  // Neuesten Stand holen: PC → OneDrive → zuletzt gemerkt
+  async function aktualisieren() {
+    archiv = archiv || laden();
+    if (!(await vomPc())) await vonOneDrive();
+    return archiv;
+  }
+
+  async function oeffnen(suche) {
     archiv = archiv || laden();
     document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === 'screen-archiv'));
+    if (typeof suche === 'string') { $('ar-suche').value = suche; aktiv = 'Alle'; }
     zeigen();
-    if (await vonOneDrive()) zeigen();
+    await aktualisieren();
+    zeigen();
   }
+
+  // Für das Dashboard: Daten holen und Archiv mit Suchbegriff öffnen
+  window.Archiv = {
+    aktuell: () => archiv || (archiv = laden()),
+    problem: () => problem,
+    aktualisieren,
+    suchen: (text) => oeffnen(text),
+    dateiGewaehlt: (a) => merken(a),
+  };
 
   function init() {
     const chips = $('ar-chips');
@@ -112,7 +147,7 @@
       b.addEventListener('click', () => { aktiv = k; zeigen(); });
       chips.append(b);
     }
-    $('btn-archiv').addEventListener('click', oeffnen);
+    $('btn-archiv').addEventListener('click', () => oeffnen());
     $('ar-zurueck').addEventListener('click', () => {
       document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === 'screen-home'));
     });

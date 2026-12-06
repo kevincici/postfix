@@ -349,3 +349,218 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .brand h1 .version { display: inline-block; vertical-align: middle; margin-left: 6px; padding: 2px 8px; border-radius: 999px;
   font-size: 11px; font-weight: 700; letter-spacing: .02em; color: var(--accent);
   background: color-mix(in srgb, var(--salbei) 35%, #fff); border: 1px solid var(--salbei); }
+
+/* ---------- Dashboard ---------- */
+.db { --ein: #4F6B12; --aus: #E8913E; }      /* geprüft: farbfehlsichtig unterscheidbar (ΔE 18), Tabelle als Ersatz für Kontrast */
+/* 1.9.1 Filter Jahr / Person: Karte mit Segment-Schaltern (Oliveto) */
+.db-filter { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 12px; }
+.db-f-zeile { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; }
+.db-f-zeile[hidden] { display: none; }
+.db-f-label { font-size: 12.5px; font-weight: 700; color: #5B5E62; white-space: nowrap; }
+.db-seg { display: inline-flex; gap: 2px; padding: 3px; background: #EEEDE8; border-radius: 6px; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+.db-seg button { flex: none; display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: #2E3033; font: inherit; font-size: 13.5px; font-weight: 600; padding: 6px 12px; border-radius: 4px; cursor: pointer; min-height: 32px; }
+.db-seg button:hover { background: #F7F6F1; }
+.db-seg button.on { background: #4B5320; color: #fff; box-shadow: 0 1px 2px rgba(46,48,51,.25); }
+.db-seg button i { font-style: normal; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #C9CBA3; color: #2E3033; font-size: 11px; font-weight: 800; }
+.db-seg button.on i { background: #EEEDE8; color: #4B5320; }
+.db-seg button:focus-visible { outline: 2px solid #6B7135; outline-offset: 1px; }
+.db-kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.db-kachel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+.db-k-titel { font-size: 12.5px; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.db-kachel.ein .db-k-titel::before, .db-kachel.aus .db-k-titel::before { content: ''; width: 10px; height: 10px; border-radius: 3px; background: var(--ein); }
+.db-kachel.aus .db-k-titel::before { background: var(--aus); }
+.db-k-wert { font-size: 22px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.db-k-wert small { display: block; font-size: 12px; margin-top: -2px; font-weight: 600; color: var(--muted); }
+.db-k-unter { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.db-hinweis { font-size: 12px; margin: 8px 2px 0; }
+.db-karte { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-top: 12px; }
+.db-karte h3 { margin: 0 0 10px; font-size: 15px; font-weight: 800; }
+.db-karte-kopf { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px; }
+.db-legende { display: flex; gap: 14px; font-size: 12.5px; color: var(--muted); }
+.db-legende span { display: inline-flex; align-items: center; gap: 6px; }
+.db-punkt { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--ein); margin-right: 6px; vertical-align: -1px; }
+.db-legende .db-punkt { margin-right: 0; }
+.db-punkt.aus { background: var(--aus); }
+.db-diagramm { position: relative; }
+.db-svg { width: 100%; height: auto; display: block; }
+.db-svg path { stroke: none; }
+.db-svg .db-ein { fill: var(--ein); }
+.db-svg .db-aus { fill: var(--aus); }
+.db-svg .db-gitter { stroke: var(--hellgrau); stroke-width: 1; }
+.db-svg .db-achse { fill: var(--muted); stroke: none; font-size: 11px; font-family: inherit; }
+.db-svg .db-treffer { fill: transparent; stroke: none; cursor: pointer; }
+.db-svg .db-treffer.an { fill: rgba(46,48,51,.06); }
+.db-tip { position: absolute; top: 46px; z-index: 3; pointer-events: none; background: var(--bg-2); border: 1px solid var(--line); border-radius: 8px;
+  padding: 8px 10px; font-size: 13px; box-shadow: 0 6px 18px rgba(46,48,51,.15); min-width: 170px; font-variant-numeric: tabular-nums; }
+.db-tip > div { margin-top: 2px; }
+.db-tip .muted { font-size: 12px; }
+.db-details { margin-top: 8px; font-size: 13px; }
+.db-details summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+.db-tab { width: 100%; border-collapse: collapse; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.db-tab th, .db-tab td { text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--hellgrau); }
+.db-tab th:first-child, .db-tab td:first-child { text-align: left; }
+.db-zwei { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 12px; }
+.db-zeile { margin-bottom: 10px; }
+.db-z-kopf { display: flex; gap: 8px; align-items: baseline; font-size: 14px; }
+.db-z-kopf span:first-child { flex: 1; }
+.db-z-kopf b { font-variant-numeric: tabular-nums; }
+.db-z-balken { height: 8px; background: var(--hellgrau); border-radius: 4px; margin-top: 4px; overflow: hidden; }
+.db-z-balken i { display: block; height: 100%; border-radius: 4px; background: var(--ein); }
+.db-z-balken i.aus { background: var(--aus); }
+.db-reihe { display: flex; width: 100%; gap: 10px; align-items: center; text-align: left; font: inherit; color: inherit; background: none;
+  border: 0; border-top: 1px solid var(--hellgrau); padding: 9px 2px; cursor: pointer; }
+.db-reihe:first-child { border-top: 0; }
+.db-reihe:hover { background: var(--bg); }
+.db-r-name { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.db-r-name .muted { font-size: 12.5px; }
+.db-r-wert { display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 700; }
+.db-r-wert small { font-weight: 500; }
+.db-plus { color: var(--accent); }
+.db-unter { font-size: 12.5px; margin: -6px 0 6px; }
+.db-nix { font-size: 13.5px; margin: 0; }
+.db-mail p { font-size: 14px; margin: 0 0 6px; }
+.db-mail .muted { font-size: 12.5px; }
+@media (min-width: 900px) { .db { max-width: 1000px; margin: 0 auto; width: 100%; } }
+
+/* ---------- Dashboard: Konto-Import ---------- */
+.btn-klein { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: var(--radius-btn); border: 1px solid var(--accent);
+  color: var(--accent); background: var(--card); font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.btn-klein.voll { background: var(--accent); color: var(--accent-ink); }
+.db-konto { margin-top: 0; margin-bottom: 12px; }
+.db-konto-zeile { cursor: default; }
+.db-konto-zeile:hover { background: none; }
+.db-reihe[disabled] { cursor: default; color: inherit; }
+.db-reihe[disabled]:hover { background: none; }
+.db-import { border-top: 1px solid var(--hellgrau); margin-top: 8px; padding-top: 10px; }
+.db-import > p:first-child { margin: 0 0 10px; font-size: 14px; }
+.db-felder { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.db-felder label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.db-felder input { min-height: 40px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-size: 15px; }
+.db-felder input:focus { outline: 2px solid var(--salbei); border-color: var(--accent); }
+.db-knoepfe { display: flex; gap: 14px; align-items: center; margin-top: 10px; }
+.db-tab-links td:nth-child(2) { text-align: left; color: var(--muted); }
+.db-anleitung { margin: 8px 0; padding-left: 20px; font-size: 14px; }
+.db-anleitung li { margin-bottom: 3px; }
+.db-abg-zahl { margin: 0 0 4px; font-size: 14px; }
+.db-konto .status { margin-top: 8px; color: var(--accent); font-weight: 600; }
+.db-konto .db-unter, .db-import .db-unter { margin: 8px 0 0; }
+.db-k-wert { white-space: nowrap; }
+/* Großer Betrag passt immer ins Kästchen: Schrift richtet sich nach der Kachelbreite */
+.db-kachel { container-type: inline-size; min-width: 0; overflow: hidden; }
+.db-k-wert { font-size: clamp(14px, 11cqi, 22px); }
+.db-k-wert small { font-size: 12px; }
+
+/* ---------- Kontoauszüge (eigener Bereich) ---------- */
+.ka-platz { width: 44px; }
+.ka-neu { text-align: center; border: 2px dashed var(--salbei); background: color-mix(in srgb, var(--salbei) 12%, var(--card)); padding: 22px 16px; margin-top: 0; transition: border-color .15s, background .15s; }
+.ka-neu.ziehen { border-color: var(--accent); background: color-mix(in srgb, var(--salbei) 30%, var(--card)); }
+.ka-neu h3 { margin: 6px 0 4px; font-size: 17px; }
+.ka-neu p { margin: 0 auto 12px; max-width: 420px; font-size: 14px; }
+.ka-neu .ka-ordner { margin: 12px auto 0; font-size: 12.5px; }
+.ka-symbol { width: 36px; height: 36px; color: var(--accent); }
+.ka-meldung { margin: 10px 2px 0; }
+.ka-meldung.gut { color: var(--accent); font-weight: 600; }
+.ka-hilfe { margin-top: 0; }
+#db-import h3 { margin-bottom: 6px; }
+#db-import > p { margin: 0 0 10px; font-size: 14px; }
+.db-felder select { min-height: 40px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-size: 15px; cursor: pointer; }
+.db-felder select:focus { outline: 2px solid var(--salbei); border-color: var(--accent); }
+.db-felder select + input { margin-top: 6px; }
+
+/* ===== 1.7.0: Monat im Schnitt, Fixkosten, Sparplan, Abo-Check, Umbuchungen ===== */
+.db { --fix: #2E3033; }   /* Fixkosten: Grafit (Corporate Design) – unterscheidbar von Einnahmen/Ausgaben, auch farbfehlsichtig */
+.db-punkt.fix { background: var(--fix); }
+.db-minus { color: var(--danger); }
+.db-schnitt { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.db-schnitt > div { container-type: inline-size; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.db-schnitt b { font-size: clamp(15px, 13cqi, 22px); font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.db-s-titel { font-size: 13px; color: var(--muted); }
+.db-stapel { margin: 14px 0 6px; display: grid; gap: 6px; }
+.db-st-zeile { display: grid; grid-template-columns: 30px 1fr; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.db-st-zeile > div { display: flex; gap: 2px; height: 14px; }
+.db-st-zeile i { display: block; height: 100%; border-radius: 4px; background: var(--ein); }
+.db-st-zeile i.fix { background: var(--fix); }
+.db-st-zeile i.aus { background: var(--aus); }
+
+.db-summe { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 10px 12px; background: var(--bg); border-radius: 10px; margin-bottom: 6px; }
+.db-summe span { flex: 1; font-weight: 600; }
+.db-summe b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.db-summe small { flex-basis: 100%; }
+.db-check { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; cursor: pointer; }
+.db-check input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+.db-fixz .db-r-wert small { font-size: 11px; }
+.db-x { flex: none; width: 24px; height: 24px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); cursor: pointer; font-size: 12px; }
+.db-details summary { cursor: pointer; font-size: 13.5px; color: var(--accent); font-weight: 600; padding: 8px 0; }
+.db-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-bottom: 6px; }
+.db-form .db-unter { flex-basis: 100%; margin: 0; }
+.db-form input, .db-form select { font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: inherit; min-width: 0; }
+#db-extra input[name=name] { flex: 2 1 140px; }
+#db-extra input[name=betrag] { flex: 1 1 90px; }
+.db-spar-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.db-spar-form { align-items: end; }
+.db-spar-form label { display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; font-size: 12.5px; color: var(--muted); }
+.db-spar-form input { width: 100%; }
+.db-fort { margin: 12px 0 4px; }
+.db-fort-kopf { display: flex; justify-content: space-between; font-size: 13.5px; gap: 8px; }
+.db-spar-liste { margin-top: 10px; border-top: 1px solid var(--line); }
+.db-spar-liste > div { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; font-size: 13.5px; border-bottom: 1px solid var(--line); }
+.db-spar-liste b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.db-spar-summe { font-weight: 800; border-bottom: 0 !important; }
+.db-spar-summe b { color: var(--accent); font-size: 16px; }
+
+.db-check-box { background: var(--bg); border-radius: 10px; padding: 4px 12px; margin-bottom: 8px; font-size: 13.5px; }
+.db-check-box p { margin: 8px 0; }
+.db-spar-hit { color: var(--accent); }
+.db-abo { flex-wrap: wrap; }
+.db-abo.weg .db-r-name b, .db-abo.weg .db-r-wert { text-decoration: line-through; opacity: .6; }
+.db-weg { flex: none; font: inherit; font-size: 12.5px; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--muted); cursor: pointer; }
+.db-weg[aria-pressed=true] { background: #C9CBA3; border-color: #6B7135; color: var(--text); font-weight: 700; }
+.db-teurer { color: var(--danger); font-weight: 600; }
+.db-link { border: 0; background: none; cursor: pointer; font-size: 13px; padding: 0 2px; }
+
+.db-eigen { border-top: 1px solid var(--line); }
+.db-eigen:first-child { border-top: 0; }
+.db-eigen summary { display: flex; gap: 10px; align-items: center; padding: 10px 4px; cursor: pointer; list-style: none; }
+.db-eigen summary::-webkit-details-marker { display: none; }
+.db-eigen summary::before { content: '▸'; color: var(--muted); }
+.db-eigen[open] summary::before { content: '▾'; }
+.db-eigen-knoepfe { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 0 4px 8px 22px; font-size: 13.5px; }
+.db-eigen .db-tab { margin: 0 0 10px 22px; width: calc(100% - 22px); }
+
+/* ===== 1.8.0: Erinnerung Kontoauszug, Dashboard in Geld / Post getrennt ===== */
+.erinnerung { display: block; width: 100%; text-align: left; font: inherit; font-size: 14px; line-height: 1.45; color: inherit; cursor: pointer;
+  background: #C9CBA3; border: 1px solid #6B7135; color: var(--text); border-radius: var(--radius); padding: 10px 14px; margin: 0 0 12px; }
+div.erinnerung { cursor: default; }
+.er-los { color: var(--accent); font-weight: 700; white-space: nowrap; }
+div.erinnerung .er-los { display: none; }
+.ka-naechster { font-size: 13.5px; margin: 0 0 10px; }
+.ka-naechster:empty { display: none; }
+#btn-konto { position: relative; }
+#btn-konto.punkt::after { content: ''; position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: #4B5320; border: 2px solid var(--card); }
+
+.db-sprung { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 2px 0 6px; }
+.db-sprung a { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: var(--radius); text-decoration: none; color: inherit; border: 1px solid var(--line); background: var(--card); }
+.db-sprung a span { font-weight: 800; }
+.db-sprung a small { color: var(--muted); font-size: 12.5px; }
+.db-sprung-geld { border-left: 5px solid var(--ein) !important; }
+.db-sprung-post { border-left: 5px solid #2E3033 !important; }
+.db-bereich { margin-top: 18px; padding: 14px; border-radius: calc(var(--radius) + 4px); scroll-margin-top: 70px; }
+.db-bereich.geld { background: #EFF0E6; border-top: 5px solid #4B5320; }   /* Oliv dunkel + Salbei-Hauch */
+.db-bereich.post { background: #EEEDE8; border-top: 5px solid #2E3033; }   /* Grafit + Hellgrau */
+.db-bereich-kopf h2 { margin: 0; font-size: 18px; font-weight: 800; }
+.db-bereich-kopf p { margin: 2px 0 12px; font-size: 13px; }
+.db-bereich > .db-karte:first-of-type { margin-top: 12px; }
+
+/* ===== 1.9.0: Bereiche umschalten (Alles / Geld / Post / E-Mails) ===== */
+.db-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 2px 0 6px; }
+.db-tabs button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; font: inherit; color: inherit; text-align: left; cursor: pointer;
+  border: 1px solid var(--line); border-left-width: 5px; border-radius: var(--radius); background: var(--card); }
+.db-tabs button span { font-weight: 800; font-size: 14px; }
+.db-tabs button small { color: var(--muted); font-size: 12px; }
+.db-tabs .t-geld { border-left-color: #4B5320; }
+.db-tabs .t-post { border-left-color: #2E3033; }
+.db-tabs .t-mail { border-left-color: #8A8D91; }
+.db-tabs button[aria-selected=true] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.db-tabs button[aria-selected=true] small { color: inherit; opacity: .85; }
+.db-bereich.mail { background: #F2F1EC; border-top: 5px solid #8A8D91; }   /* Grau */
+.db-bereich[hidden] { display: none; }
