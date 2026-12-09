@@ -76,7 +76,7 @@
   let ansicht = (() => { try { return localStorage.getItem('postfix-db-ansicht') || 'alle'; } catch { return 'alle'; } })();
   function ansichtZeigen() {
     document.querySelectorAll('#db-tabs [data-ansicht]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.ansicht === ansicht)));
-    [['geld', 'db-geld'], ['post', 'db-post'], ['mail', 'db-mail']].forEach(([k, id]) => { $(id).hidden = ansicht !== 'alle' && ansicht !== k; });
+    [['geld', 'db-geld'], ['post', 'db-post'], ['mail', 'db-mail'], ['steuer', 'db-steuer']].forEach(([k, id]) => { $(id).hidden = ansicht !== 'alle' && ansicht !== k; });
   }
   // Postfächer vom Wächter (nur am PC): eingerichtet?, letzter Abruf, Fehler
   let postfachStand = null;
@@ -322,7 +322,7 @@
   function planSetzen(fn) {
     const k = kontoObj(), p = plan();
     fn(p); k.plan = p;
-    const status = (t) => { const m = $('db-plan-status'); if (m) m.textContent = t; };
+    const status = (t) => { ['db-plan-status', 'st-status'].forEach((i) => { const m = $(i); if (m) m.textContent = t; }); };
     if (window.Konto) Konto.speichern(k).then((r) => status(r.ort === 'pc' ? '✓ Gespeichert in OneDrive › POSTFIX' : '✓ Gespeichert auf diesem Gerät'))
       .catch((e) => status('⚠️ ' + e.message));
     zeigen();
@@ -762,7 +762,10 @@
     const umbuch = (daten.umbuchListe || []).filter((p) => personPasst(p.d) && jahrPasst(p.g));
     zeigePlan({ ein, aus, abos, imZeitraum, umbuch, nMonate: monateIn(imZeitraum.concat(umbuch)) });
 
-    $('screen-dashboard').querySelectorAll('[data-suche]').forEach((b) => b.addEventListener('click', () => Archiv.suchen(b.dataset.suche)));
+    // Steuer: was man absetzen kann (Briefe, Mails, Konto) – Entscheidungen stehen im Plan
+    if (window.Steuer) Steuer.zeigen({ liste, jahr, plan: plan(), planSetzen });
+
+    $('screen-dashboard').querySelectorAll('[data-suche]').forEach((b) => { if (!b.closest('#db-steuer')) b.addEventListener('click', () => Archiv.suchen(b.dataset.suche)); });
   }
 
   async function oeffnen() {

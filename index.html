@@ -169,6 +169,7 @@
           <button role="tab" data-ansicht="geld" class="t-geld"><span>💶 Geld &amp; Zahlungen</span><small id="db-sprung-geld"></small></button>
           <button role="tab" data-ansicht="post" class="t-post"><span>📬 Post &amp; Dokumente</span><small id="db-sprung-post"></small></button>
           <button role="tab" data-ansicht="mail" class="t-mail"><span>✉️ E-Mails</span><small id="db-sprung-mail"></small></button>
+          <button role="tab" data-ansicht="steuer" class="t-steuer"><span>🧾 Steuer</span><small id="db-sprung-steuer"></small></button>
         </nav>
 
         <!-- ===== Geld & Zahlungen: Konto + Beträge aus Briefen ===== -->
@@ -229,6 +230,36 @@
             <p><b>Yahoo:</b> in Yahoo einen Ordner <b>POSTFIX</b> anlegen und wichtige Mails hineinziehen – oder einen Filter („Wenn Absender … → in Ordner POSTFIX verschieben“). Einmal einrichten: <b>Yahoo einrichten.cmd</b>.</p>
             <p><b>Gmail:</b> das Label <b>POSTFIX</b> vergeben (gern per Filter). Einmal einrichten: <b>Mail einrichten.cmd</b>.</p>
             <p class="muted">Der PC schaut alle 5 Minuten nach. Die Mails bleiben unverändert – POSTFIX liest nur, löscht nichts und sendet nichts. <span id="db-quellen"></span></p>
+          </section>
+        </div>
+
+        <!-- ===== Steuer: was man beim Finanzamt absetzen kann ===== -->
+        <div class="db-bereich steuer" id="db-steuer">
+          <div class="db-bereich-kopf"><h2>🧾 Steuer</h2><p class="muted">Was du beim Finanzamt absetzen kannst – POSTFIX erkennt es in Briefen, Mails und Kontobuchungen von selbst. Du bestätigst nur noch.</p></div>
+          <div class="db-kacheln" id="st-kacheln"></div>
+          <section class="db-karte st-einst" id="st-einst"></section>
+
+          <section class="db-karte" id="st-pruefen-karte"><h3>🔎 Zu prüfen</h3><p class="muted db-unter">POSTFIX vermutet, dass das steuerlich zählt. <b>✓ Ja</b> nimmt es auf, <b>✕</b> blendet es aus.</p><div id="st-pruefen"></div></section>
+
+          <section class="db-karte"><h3>💶 Absetzbar nach Bereich</h3><p class="muted db-unter">Bereich antippen: zeigt jeden Beleg. ✕ nimmt einen Posten wieder heraus.</p><div id="st-bereiche"></div><div id="st-abgelehnt"></div></section>
+
+          <div class="db-zwei">
+            <section class="db-karte"><h3 id="st-ckl-titel">Checkliste</h3><p class="muted db-unter">Was das Finanzamt typischerweise sehen will – ✓ = in POSTFIX gefunden.</p><div id="st-ckl"></div></section>
+            <section class="db-karte"><h3>⏰ Fristen Steuererklärung</h3><div id="st-fristen"></div></section>
+          </div>
+
+          <section class="db-karte"><h3>＋ Eigenen Posten eintragen</h3>
+            <form class="db-form" id="st-eigen"><p class="muted db-unter">Etwas, das POSTFIX nicht sehen kann (bar bezahlt, Papier ohne Scan …).</p>
+              <input name="name" placeholder="Was? z. B. Spende Tafel" required maxlength="50">
+              <input name="betrag" inputmode="decimal" placeholder="Betrag €" required>
+              <select name="bereich" id="st-eigen-bereich"></select>
+              <input name="jahr" id="st-jahr" type="number" min="2015" max="2100" step="1" aria-label="Steuerjahr" style="width:86px">
+              <button class="btn-klein voll" type="submit">Hinzufügen</button></form></section>
+
+          <section class="db-karte"><h3>📤 Für Steuerberater oder ELSTER</h3>
+            <p class="muted db-unter">Alle bestätigten Posten des gewählten Jahres als Tabelle (CSV, öffnet in Excel).</p>
+            <button class="btn-klein voll" type="button" data-st-export>Als Tabelle speichern</button>
+            <p class="muted st-fuss"><b>Hinweis:</b> Das ist eine Orientierung, keine Steuerberatung. Sätze und Grenzen (Stand 2026) sind grob; maßgeblich ist, was das Finanzamt anerkennt. <span id="st-quellen"></span></p>
           </section>
         </div>
       </div>
@@ -466,6 +497,7 @@
   <script src="archiv.js"></script>
   <script src="konto.js"></script>
   <script src="dashboard.js"></script>
+  <script src="steuer.js"></script>
   <script src="kontoauszuege.js"></script>
   <script src="app.js"></script>
 </body>
