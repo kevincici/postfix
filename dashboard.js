@@ -483,8 +483,78 @@
   }
 
   // ---------- Anzeigen ----------
-  function kachel(titel, wert, unter, art) {
+  function kachel(titel, wert, unter, art, detail) {
+    if (detail) return `<button type="button" class="db-kachel db-klick${art ? ' ' + art : ''}" data-detail="${detail}" title="Antippen: zeigt, was dazugehört"><div class="db-k-titel">${titel}</div><div class="db-k-wert">${wert}</div>${unter ? `<div class="db-k-unter">${unter}</div>` : ''}<span class="db-k-pfeil" aria-hidden="true">Details ›</span></button>`;
     return `<div class="db-kachel${art ? ' ' + art : ''}"><div class="db-k-titel">${titel}</div><div class="db-k-wert">${wert}</div>${unter ? `<div class="db-k-unter">${unter}</div>` : ''}</div>`;
+  }
+
+  // ---------- Detail-Fenster: zeigt, was zu einer Zahl gehört ----------
+  let ctx = null;          // Stand der letzten Berechnung (Posten im gewählten Zeitraum, Abos)
+  let dt = null;           // offenes Detail: { titel, posten, modus, abos }
+  const MODI = [['art', 'Nach Art'], ['absender', 'Nach Absender'], ['datum', 'Nach Datum']];
+  const vorz = (g) => (g.richtung === 'einnahme' ? '+ ' : '− ');
+  const datumVon = (p) => p.quelle === 'konto' ? p.b.datum : (p.d.datum || (p.g.monat ? p.g.monat + '-01' : ''));
+
+  function postenZeile(p) {
+    const { d, g } = p;
+    const konto = p.quelle === 'konto';
+    const text = konto ? String(p.b.text || '').split(' · ').slice(0, 2).join(' · ').slice(0, 110) : (d.betreff || d.kurz || '');
+    const beleg = p.beleg ? `📄 Beleg: ${esc(p.beleg.betreff || p.beleg.absender || 'Brief')}` : '';
+    const marken = [konto ? '🏦 Konto' : (d.quelle === 'mail' ? '✉️ Mail' : '📄 Brief'), artName(g.art), d.person && d.person !== 'Familie' ? d.person : '', g.geschaetzt ? '≈ geschätzt' : '', beleg].filter(Boolean).join(' · ');
+    const suche = konto ? (p.beleg && (p.beleg.nr || p.beleg.absender)) : (d.nr || d.absender);
+    return `<div class="db-reihe db-posten"><span class="db-r-name"><b>${esc(d.absender || '?')}</b><span class="muted">${esc(text)}</span><span class="muted db-marken">${marken}</span></span>
+      <span class="db-r-wert"><span class="${g.richtung === 'einnahme' ? 'db-plus' : ''}">${vorz(g)}${eur(g.betrag)}</span><small class="muted">${de(datumVon(p))}</small>${suche ? `<button class="db-link" data-archiv="${esc(suche)}" title="Brief im Archiv öffnen">📄 Archiv</button>` : ''}</span></div>`;
+  }
+
+  function detailZeigen() {
+    if (!dt) return;
+    const box = $('db-detail');
+    const sum = (l) => l.reduce((s, p) => s + (p.g.richtung === 'einnahme' ? p.g.betrag : -p.g.betrag), 0);
+    const gemischt = new Set(dt.posten.map((p) => p.g.richtung)).size > 1;
+    const total = gemischt ? sum(dt.posten) : dt.posten.reduce((s, p) => s + p.g.betrag, 0);
+    const text = (l) => { const s = sum(l); return gemischt ? (s >= 0 ? '+ ' : '− ') + eur(Math.abs(s)) : eur(l.reduce((a, p) => a + p.g.betrag, 0)); };
+    const sortiert = (l) => l.slice().sort((a, b) => datumVon(b).localeCompare(datumVon(a)));
+    let koerper;
+    if (dt.modus === 'datum') koerper = sortiert(dt.posten).map(postenZeile).join('');
+    else {
+      const m = new Map();
+      for (const p of dt.posten) {
+        const k = dt.modus === 'art' ? artName(p.g.art) : (p.d.absender || '?');
+        (m.get(k) || m.set(k, []).get(k)).push(p);
+      }
+      const gr = [...m.entries()].map(([k, l]) => [k, l, Math.abs(sum(l))]).sort((a, b) => b[2] - a[2]);
+      koerper = gr.map(([k, l]) => `<details class="db-gruppe"><summary><span class="db-r-name"><b>${esc(k)}</b><span class="muted">${l.length} Posten</span></span><span class="db-r-wert">${text(l)}</span></summary>${sortiert(l).map(postenZeile).join('')}</details>`).join('');
+    }
+    const aboBlock = dt.abos ? `<div class="db-gruppe-abos">${dt.abos.map((a) => `<div class="db-reihe db-posten"><span class="db-r-name"><b>${esc(a.d.absender || '?')}</b><span class="muted">${esc(artName(a.g.art))} · ${eur(a.g.betrag)} ${INTERVALL_TEXT[a.g.intervall] || ''}${a.g.ausKonto ? ` · 🏦 ${a.g.anzahl}× abgebucht` : ''}</span></span><span class="db-r-wert">${eur(a.proMonat)}<small class="muted">/ Monat</small></span></div>`).join('') || '<p class="muted db-nix">Noch keine Abos erkannt.</p>'}</div>` : '';
+    box.innerHTML = `<div class="db-detail-karte" role="dialog" aria-modal="true" aria-label="${esc(dt.titel)}">
+      <div class="db-detail-kopf"><div><h3>${esc(dt.titel)}</h3><p class="muted">${esc(dt.unter || '')}</p></div><button class="icon-btn" id="db-detail-zu" aria-label="Schließen">✕</button></div>
+      <div class="db-detail-summe"><span>${dt.abos ? 'Pro Monat' : `${dt.posten.length} Posten`}</span><b class="${gemischt ? (total >= 0 ? 'db-plus' : 'db-minus') : ''}">${dt.abos ? eur(dt.aboMonat) : (gemischt ? (total >= 0 ? '+ ' : '− ') + eur(Math.abs(total)) : eur(total))}</b></div>
+      ${dt.abos ? '' : `<div class="db-seg db-detail-modi">${MODI.filter(([k]) => !dt.nur || k !== dt.nur).map(([k, t]) => `<button class="${k === dt.modus ? 'on' : ''}" data-modus="${k}">${t}</button>`).join('')}</div>`}
+      <div class="db-detail-liste">${aboBlock || koerper || '<p class="muted db-nix">Nichts im gewählten Zeitraum.</p>'}</div></div>`;
+    box.hidden = false;
+    document.body.classList.add('db-offen');
+    box.querySelector('#db-detail-zu').focus();
+  }
+  function detailSchliessen() { const b = $('db-detail'); if (b) { b.hidden = true; b.innerHTML = ''; } dt = null; document.body.classList.remove('db-offen'); }
+
+  function detailOeffnen(el) {
+    if (!ctx) return;
+    const z = ctx.zr, l = ctx.imZeitraum;
+    const art = el.dataset.detail;
+    if (art === 'ein') dt = { titel: 'Einnahmen', unter: `Woher das Geld kommt · ${z}`, posten: l.filter(({ g }) => g.richtung === 'einnahme'), modus: 'art' };
+    else if (art === 'aus') dt = { titel: 'Ausgaben', unter: `Wofür das Geld geht · ${z}`, posten: l.filter(({ g }) => g.richtung === 'ausgabe'), modus: 'art' };
+    else if (art === 'saldo') dt = { titel: 'Saldo', unter: `Einnahmen minus Ausgaben · ${z}`, posten: l, modus: 'datum' };
+    else if (art === 'abos') dt = { titel: 'Abos & Verträge', unter: 'Laufende Zahlungen, auf den Monat umgerechnet', posten: [], abos: ctx.abos, aboMonat: ctx.aboMonat };
+    else if (art === 'art') {
+      const r = el.dataset.richtung;
+      dt = { titel: artName(el.dataset.art), unter: `${r === 'einnahme' ? 'Einnahmen' : 'Ausgaben'} · ${z}`, posten: l.filter(({ g }) => g.richtung === r && (g.art || 'sonstiges') === el.dataset.art), modus: 'absender', nur: 'art' };
+    } else if (art === 'absender') {
+      dt = { titel: el.dataset.absender, unter: `Alle Zahlungen · ${z}`, posten: l.filter(({ d }) => (d.absender || '?') === el.dataset.absender), modus: 'datum' };
+    } else if (art === 'monat') {
+      const i = Number(el.dataset.i), mm = String(i + 1).padStart(2, '0');
+      dt = { titel: `${MONATE[i]} ${jahr}`, unter: 'Einnahmen und Ausgaben des Monats', posten: l.filter(({ g }) => (g.monat || '').slice(5, 7) === mm), modus: 'art' };
+    } else return;
+    detailZeigen();
   }
 
   function chips(box, werte, aktuell, setzen) {
@@ -516,7 +586,7 @@
       const x0 = L + i * bw, w = Math.min(14, bw * 0.32), mitte = x0 + bw / 2;
       g += balken(mitte - w - 1, m.ein, 'db-ein') + balken(mitte + 1, m.aus, 'db-aus');
       g += `<text class="db-achse" x="${mitte}" y="${H - 6}" text-anchor="middle">${bw < 30 ? MONATE[i][0] : MONATE[i]}</text>`;
-      g += `<rect class="db-treffer" data-i="${i}" x="${x0}" y="${T}" width="${bw}" height="${H - T - B}"/>`;
+      g += `<rect class="db-treffer" data-detail="monat" data-i="${i}" x="${x0}" y="${T}" width="${bw}" height="${H - T - B}"/>`;
     });
     return `<svg viewBox="0 0 ${W} ${H}" class="db-svg" role="img" aria-label="Einnahmen und Ausgaben je Monat">${g}</svg>`;
   }
@@ -563,10 +633,11 @@
     };
 
     $('db-kacheln').innerHTML =
-      kachel('Einnahmen', eur(ein), anzahl(imZeitraum.filter(({ g }) => g.richtung === 'einnahme')), 'ein') +
-      kachel('Ausgaben', eur(aus), anzahl(imZeitraum.filter(({ g }) => g.richtung === 'ausgabe')), 'aus') +
-      kachel('Saldo', (ein - aus >= 0 ? '+ ' : '− ') + eur(Math.abs(ein - aus)), jahr === 'alle' ? 'alle Jahre' : 'im Jahr ' + jahr) +
-      kachel('Abos & Verträge', eur(aboMonat) + '<small>pro Monat</small>', abos.length ? `${abos.length} laufend · ${EUR0.format(aboMonat * 12)} im Jahr` : 'noch keine erkannt');
+      kachel('Einnahmen', eur(ein), anzahl(imZeitraum.filter(({ g }) => g.richtung === 'einnahme')), 'ein', 'ein') +
+      kachel('Ausgaben', eur(aus), anzahl(imZeitraum.filter(({ g }) => g.richtung === 'ausgabe')), 'aus', 'aus') +
+      kachel('Saldo', (ein - aus >= 0 ? '+ ' : '− ') + eur(Math.abs(ein - aus)), jahr === 'alle' ? 'alle Jahre' : 'im Jahr ' + jahr, '', 'saldo') +
+      kachel('Abos & Verträge', eur(aboMonat) + '<small>pro Monat</small>', abos.length ? `${abos.length} laufend · ${EUR0.format(aboMonat * 12)} im Jahr` : 'noch keine erkannt', '', 'abos');
+    ctx = { imZeitraum, abos, aboMonat, zr: jahr === 'alle' ? 'alle Jahre' : String(jahr) };
     // Post & Dokumente
     const mailN = briefListe.filter(({ d }) => d.quelle === 'mail').length;
     const rot = briefListe.filter(({ d }) => d.ampel === 'rot' && !d.erledigt).length;
@@ -624,7 +695,7 @@
       };
       $('db-diagramm').querySelectorAll('.db-treffer').forEach((r) => {
         r.addEventListener('mouseenter', () => zeigeTip(r));
-        r.addEventListener('click', () => zeigeTip(r));
+        r.addEventListener('click', () => { zeigeTip(r); detailOeffnen(r); });
       });
       $('db-diagramm').onmouseleave = () => { tip.hidden = true; $('db-diagramm').querySelectorAll('.db-treffer.an').forEach((t) => t.classList.remove('an')); };
       $('db-tabelle').innerHTML = '<tr><th>Monat</th><th>Einnahmen</th><th>Ausgaben</th><th>Saldo</th></tr>' +
@@ -642,8 +713,8 @@
       }
       const l = [...m.entries()].sort((a, b) => b[1].summe - a[1].summe);
       const top = Math.max(1, ...l.map(([, e]) => e.summe));
-      return l.map(([k, e]) => `<div class="db-zeile"><div class="db-z-kopf"><span>${esc(artName(k))}</span><span class="muted">${e.n}×</span><b>${eur(e.summe)}</b></div>
-        <div class="db-z-balken"><i class="${richtung === 'einnahme' ? 'ein' : 'aus'}" style="width:${Math.max(2, e.summe / top * 100)}%"></i></div></div>`).join('')
+      return l.map(([k, e]) => `<button type="button" class="db-zeile db-klick" data-detail="art" data-art="${esc(k)}" data-richtung="${richtung}"><div class="db-z-kopf"><span>${esc(artName(k))}</span><span class="muted">${e.n}×</span><b>${eur(e.summe)}</b></div>
+        <div class="db-z-balken"><i class="${richtung === 'einnahme' ? 'ein' : 'aus'}" style="width:${Math.max(2, e.summe / top * 100)}%"></i></div></button>`).join('')
         || '<p class="muted db-nix">Keine im gewählten Zeitraum.</p>';
     };
     $('db-woher').innerHTML = nachArt('einnahme');
@@ -660,7 +731,7 @@
       abs.set(k, e);
     }
     $('db-absender').innerHTML = [...abs.entries()].sort((a, b) => (b[1].ein + b[1].aus) - (a[1].ein + a[1].aus)).slice(0, 20).map(([k, e]) =>
-      `<button class="db-reihe"${e.brief ? ` data-suche="${esc(k)}"` : ' disabled'}><span class="db-r-name"><b>${esc(k)}</b><span class="muted">${anzahl(e.l)} · ${esc([...e.arten].join(', '))}${e.brief ? ' · 📄' : ''}</span></span>
+      `<button class="db-reihe" data-detail="absender" data-absender="${esc(k)}"><span class="db-r-name"><b>${esc(k)}</b><span class="muted">${anzahl(e.l)} · ${esc([...e.arten].join(', '))}${e.brief ? ' · 📄' : ''}</span></span>
         <span class="db-r-wert">${e.ein ? `<span class="db-plus">+ ${eur(e.ein)}</span>` : ''}${e.aus ? `<span>− ${eur(e.aus)}</span>` : ''}</span></button>`).join('')
       || '<p class="muted db-nix">Keine Beträge im gewählten Zeitraum.</p>';
 
@@ -703,6 +774,22 @@
 
   function init() {
     $('btn-dashboard').addEventListener('click', oeffnen);
+    // Detail-Fenster (Einnahmen/Ausgaben/Saldo/Abos, Art, Absender, Monat antippen)
+    const fenster = document.createElement('div');
+    fenster.id = 'db-detail'; fenster.className = 'db-detail'; fenster.hidden = true;
+    document.body.appendChild(fenster);
+    $('screen-dashboard').addEventListener('click', (e) => {
+      const el = e.target.closest('[data-detail]');
+      if (el && !el.classList.contains('db-treffer')) detailOeffnen(el);
+    });
+    fenster.addEventListener('click', (e) => {
+      if (e.target === fenster || e.target.closest('#db-detail-zu')) return detailSchliessen();
+      const m = e.target.closest('[data-modus]');
+      if (m && dt) { dt.modus = m.dataset.modus; detailZeigen(); return; }
+      const a = e.target.closest('[data-archiv]');
+      if (a) { const q = a.dataset.archiv; detailSchliessen(); Archiv.suchen(q); }
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && dt) detailSchliessen(); });
     $('db-tabs').addEventListener('click', (e) => {
       const b = e.target.closest('[data-ansicht]'); if (!b) return;
       ansicht = b.dataset.ansicht; try { localStorage.setItem('postfix-db-ansicht', ansicht); } catch { /* */ }
