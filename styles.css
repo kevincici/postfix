@@ -620,3 +620,14 @@ body.db-offen { overflow: hidden; }
 .st-box { flex: none; width: 22px; height: 22px; border-radius: 6px; border: 2px solid var(--line); display: grid; place-items: center; font-size: 14px; font-weight: 800; color: #fff; margin-top: 1px; }
 .st-box.ok { background: var(--accent); border-color: var(--accent); }
 .st-fuss { font-size: 12.5px; margin: 10px 0 0; }
+
+/* ===== 1.12.0: Frag die Post ===== */
+.fr-karte { margin-top: 0; border-left: 5px solid #6B7135; }
+.fr-form { display: flex; gap: 8px; }
+.fr-form input { flex: 1; min-width: 0; font: inherit; font-size: 15px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: inherit; }
+.fr-beispiele { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.fr-beispiele button { font: inherit; font-size: 12.5px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--text); cursor: pointer; }
+.fr-beispiele button:hover { border-color: var(--accent); }
+.fr-antwort { margin-top: 12px; padding: 12px 14px; background: var(--bg); border-radius: 10px; }
+.fr-antwort .fr-kopf { margin: 0 0 4px; font-size: 16px; font-weight: 700; line-height: 1.4; }
+.fr-antwort .fr-wie { margin: 0 0 8px; font-size: 12.5px; }

@@ -606,6 +606,7 @@
 
     const daten = aufbereiten(archiv, konto);
     const alle = daten.posten;
+    stand = { posten: alle, archiv, personen: [...new Set(alle.map(({ d }) => d.person || 'Familie'))] };
     const jahre = [...new Set(alle.map(({ g }) => g && (g.monat || '').slice(0, 4)).filter(Boolean))].sort().reverse();
     if (jahr === null) jahr = jahre.includes(String(new Date().getFullYear())) ? new Date().getFullYear() : (jahre[0] || 'alle');
     const personen = [...new Set(alle.map(({ d }) => d.person || 'Familie'))].sort();
@@ -822,6 +823,7 @@
     });
   }
 
-  window.Dashboard = { geldVon, zeigen, aufbereiten, MONATE, ART };
+  let stand = null;   // Posten und Archiv der letzten Berechnung (für „Frag die Post“)
+  window.Dashboard = { geldVon, zeigen, aufbereiten, MONATE, ART, artName, fristVon, stand: () => stand };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

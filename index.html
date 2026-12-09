@@ -164,6 +164,13 @@
         </div>
         <button class="erinnerung" id="db-erinnerung" hidden></button>
 
+        <section class="db-karte fr-karte" id="fr-karte" aria-label="Frag die Post">
+          <h3>💬 Frag die Post</h3>
+          <form id="fr-form" class="fr-form"><input id="fr-eingabe" type="search" placeholder="z. B. Was habe ich 2026 für die Kita bezahlt?" autocomplete="off" maxlength="200"><button class="btn-klein voll" type="submit">Fragen</button></form>
+          <div class="fr-beispiele" id="fr-beispiele"></div>
+          <div id="fr-antwort" class="fr-antwort" aria-live="polite" hidden></div>
+        </section>
+
         <nav class="db-tabs" id="db-tabs" role="tablist" aria-label="Bereich wählen">
           <button role="tab" data-ansicht="alle"><span>🗂️ Alles</span><small>alle Bereiche</small></button>
           <button role="tab" data-ansicht="geld" class="t-geld"><span>💶 Geld &amp; Zahlungen</span><small id="db-sprung-geld"></small></button>
@@ -498,6 +505,7 @@
   <script src="konto.js"></script>
   <script src="dashboard.js"></script>
   <script src="steuer.js"></script>
+  <script src="frage.js"></script>
   <script src="kontoauszuege.js"></script>
   <script src="app.js"></script>
 </body>
