@@ -171,6 +171,12 @@
           <div id="fr-antwort" class="fr-antwort" aria-live="polite" hidden></div>
         </section>
 
+        <section class="db-karte fh-karte" id="fh-karte" hidden>
+          <h3>🔔 Fehlt etwas? <span class="fh-zahl" id="fh-zahl"></span></h3>
+          <p class="muted db-unter" id="fh-unter"></p>
+          <div id="fh-liste"></div><div id="fh-aus"></div>
+        </section>
+
         <nav class="db-tabs" id="db-tabs" role="tablist" aria-label="Bereich wählen">
           <button role="tab" data-ansicht="alle"><span>🗂️ Alles</span><small>alle Bereiche</small></button>
           <button role="tab" data-ansicht="geld" class="t-geld"><span>💶 Geld &amp; Zahlungen</span><small id="db-sprung-geld"></small></button>
@@ -506,6 +512,7 @@
   <script src="dashboard.js"></script>
   <script src="steuer.js"></script>
   <script src="frage.js"></script>
+  <script src="fehlt.js"></script>
   <script src="kontoauszuege.js"></script>
   <script src="app.js"></script>
 </body>

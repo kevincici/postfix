@@ -606,7 +606,7 @@
 
     const daten = aufbereiten(archiv, konto);
     const alle = daten.posten;
-    stand = { posten: alle, archiv, personen: [...new Set(alle.map(({ d }) => d.person || 'Familie'))] };
+    stand = { posten: alle, archiv, abgleich: daten.abgleich, personen: [...new Set(alle.map(({ d }) => d.person || 'Familie'))] };
     const jahre = [...new Set(alle.map(({ g }) => g && (g.monat || '').slice(0, 4)).filter(Boolean))].sort().reverse();
     if (jahr === null) jahr = jahre.includes(String(new Date().getFullYear())) ? new Date().getFullYear() : (jahre[0] || 'alle');
     const personen = [...new Set(alle.map(({ d }) => d.person || 'Familie'))].sort();
@@ -765,6 +765,7 @@
 
     // Steuer: was man absetzen kann (Briefe, Mails, Konto) – Entscheidungen stehen im Plan
     if (window.Steuer) Steuer.zeigen({ liste, jahr, plan: plan(), planSetzen });
+    if (window.Fehlt) Fehlt.zeigen();
 
     $('screen-dashboard').querySelectorAll('[data-suche]').forEach((b) => { if (!b.closest('#db-steuer')) b.addEventListener('click', () => Archiv.suchen(b.dataset.suche)); });
   }
@@ -824,6 +825,6 @@
   }
 
   let stand = null;   // Posten und Archiv der letzten Berechnung (für „Frag die Post“)
-  window.Dashboard = { geldVon, zeigen, aufbereiten, MONATE, ART, artName, fristVon, stand: () => stand };
+  window.Dashboard = { geldVon, zeigen, aufbereiten, MONATE, ART, artName, fristVon, plan, planSetzen, stand: () => stand };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
