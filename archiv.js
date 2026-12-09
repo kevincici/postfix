@@ -121,9 +121,9 @@
     return archiv;
   }
 
-  async function oeffnen(suche) {
+  async function oeffnen(suche, wieder) {
     archiv = archiv || laden();
-    document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === 'screen-archiv'));
+    Weg.zu('screen-archiv', wieder);
     if (typeof suche === 'string') { $('ar-suche').value = suche; aktiv = 'Alle'; }
     zeigen();
     await aktualisieren();
@@ -135,7 +135,7 @@
     aktuell: () => archiv || (archiv = laden()),
     problem: () => problem,
     aktualisieren,
-    suchen: (text) => oeffnen(text),
+    suchen: (text, wieder) => oeffnen(text, wieder),   // wieder: läuft beim Zurückkommen (z. B. Detail-Fenster)
     dateiGewaehlt: (a) => merken(a),
   };
 
@@ -148,9 +148,7 @@
       chips.append(b);
     }
     $('btn-archiv').addEventListener('click', () => oeffnen());
-    $('ar-zurueck').addEventListener('click', () => {
-      document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === 'screen-home'));
-    });
+    $('ar-zurueck').addEventListener('click', Weg.zurueck);
     $('ar-suche').addEventListener('input', zeigen);
     $('ar-datei').addEventListener('change', async (e) => {
       const f = e.target.files && e.target.files[0];

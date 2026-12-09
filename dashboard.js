@@ -766,7 +766,7 @@
   }
 
   async function oeffnen() {
-    document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === 'screen-dashboard'));
+    Weg.zu('screen-dashboard');
     zeigen();
     await Promise.all([window.Archiv && Archiv.aktualisieren(), window.Konto && Konto.aktualisieren(), postfaecherLaden()]);
     zeigen();
@@ -787,7 +787,16 @@
       const m = e.target.closest('[data-modus]');
       if (m && dt) { dt.modus = m.dataset.modus; detailZeigen(); return; }
       const a = e.target.closest('[data-archiv]');
-      if (a) { const q = a.dataset.archiv; detailSchliessen(); Archiv.suchen(q); }
+      if (a) {
+        const q = a.dataset.archiv, offen = dt, oben = (fenster.querySelector('.db-detail-liste') || {}).scrollTop || 0;
+        const auf = [...fenster.querySelectorAll('details')].map((x) => x.open);   // aufgeklappte Gruppen merken
+        detailSchliessen();
+        Archiv.suchen(q, () => {
+          dt = offen; detailZeigen();
+          fenster.querySelectorAll('details').forEach((x, i) => { x.open = !!auf[i]; });
+          const l = fenster.querySelector('.db-detail-liste'); if (l) l.scrollTop = oben;
+        });
+      }
     });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && dt) detailSchliessen(); });
     $('db-tabs').addEventListener('click', (e) => {
@@ -795,9 +804,7 @@
       ansicht = b.dataset.ansicht; try { localStorage.setItem('postfix-db-ansicht', ansicht); } catch { /* */ }
       ansichtZeigen(); $('db-tabs').scrollIntoView({ block: 'nearest' });
     });
-    $('db-zurueck').addEventListener('click', () => {
-      document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === 'screen-home'));
-    });
+    $('db-zurueck').addEventListener('click', Weg.zurueck);
     let breite = 0;
     window.addEventListener('resize', () => {
       const w = $('db-diagramm').clientWidth;

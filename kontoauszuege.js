@@ -152,7 +152,7 @@
   }
 
   async function oeffnen() {
-    document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === 'screen-konto'));
+    Weg.zu('screen-konto');
     zeigen();
     await Promise.all([Konto.aktualisieren(), window.Archiv && Archiv.aktualisieren()]);
     zeigen();
@@ -162,9 +162,7 @@
     $('btn-konto').addEventListener('click', oeffnen);
     ['home-erinnerung', 'db-erinnerung'].forEach((id) => $(id) && $(id).addEventListener('click', oeffnen));
     Konto.aktualisieren().then(erinnern).catch(() => {});
-    $('ka-zurueck').addEventListener('click', () => {
-      document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === 'screen-home'));
-    });
+    $('ka-zurueck').addEventListener('click', Weg.zurueck);
     $('db-csv').addEventListener('change', (e) => {
       const f = e.target.files && e.target.files[0];
       e.target.value = '';
