@@ -11,7 +11,7 @@
   const de = (i) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(i || ''); return m ? `${m[3]}.${m[2]}.${m[1]}` : ''; };
   const heute = () => new Date().toISOString().slice(0, 10);
   const MONATSN = ['januar', 'februar', 'märz', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'dezember'];
-  const BEISPIELE = ['Was habe ich dieses Jahr für die Kita bezahlt?', 'Wie viel kostet Strom im Monat?', 'Welche Fristen laufen bald?', 'Wann endet die Garantie?', 'Was habe ich für Spenden ausgegeben?', 'Zeig mir Briefe von der Versicherung'];
+  const BEISPIELE = ['Was habe ich dieses Jahr für die Kita bezahlt?', 'Wie viel kostet Strom im Monat?', 'Welche Fristen laufen bald?', 'Wann endet die Garantie?'];
 
   const STOP = new Set(('was wie viel viele wieviel habe hab ich wir für die der das den dem des ein eine einen im in an auf zu von bei mit und oder ist sind war waren wurde wurden pro mein meine meinen meinem alle alles welche welcher welches wann gibt es gab noch nur auch mal mir mich uns zeig zeige zeigen suche finde finden bitte wo steht liegt ' +
     'bezahlt bezahlen gezahlt ausgegeben ausgeben kostet kosten insgesamt gesamt summe jahr jahre jahres dieses diesem diesen letztes letzten vorjahr monat monate monatlich brief briefe post mail mails dokument dokumente beleg belege rechnung rechnungen ' +

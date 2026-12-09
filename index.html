@@ -146,9 +146,12 @@
     <header class="top">
       <button id="db-zurueck" class="icon-btn" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
       <h2 class="title">Dashboard</h2>
-      <label class="link-btn small" title="archiv.json aus OneDrive › POSTFIX wählen">
-        <input id="db-datei" type="file" accept=".json,application/json" hidden>Archiv laden
-      </label>
+      <div class="top-rechts">
+        <button id="fh-glocke" class="icon-btn fh-glocke" aria-label="Fehlt etwas?" title="Fehlt etwas? – ausbleibende Zahlungen und Post"><svg viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21a2 2 0 0 0 4 0"/></svg><span class="fh-zahl" id="fh-zahl" hidden></span></button>
+        <label class="link-btn small" title="archiv.json aus OneDrive › POSTFIX wählen">
+          <input id="db-datei" type="file" accept=".json,application/json" hidden>Archiv laden
+        </label>
+      </div>
     </header>
     <main class="content db">
       <div id="db-leer" class="empty" hidden>
@@ -169,12 +172,6 @@
           <form id="fr-form" class="fr-form"><input id="fr-eingabe" type="search" placeholder="z. B. Was habe ich 2026 für die Kita bezahlt?" autocomplete="off" maxlength="200"><button class="btn-klein voll" type="submit">Fragen</button></form>
           <div class="fr-beispiele" id="fr-beispiele"></div>
           <div id="fr-antwort" class="fr-antwort" aria-live="polite" hidden></div>
-        </section>
-
-        <section class="db-karte fh-karte" id="fh-karte" hidden>
-          <h3>🔔 Fehlt etwas? <span class="fh-zahl" id="fh-zahl"></span></h3>
-          <p class="muted db-unter" id="fh-unter"></p>
-          <div id="fh-liste"></div><div id="fh-aus"></div>
         </section>
 
         <nav class="db-tabs" id="db-tabs" role="tablist" aria-label="Bereich wählen">

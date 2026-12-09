@@ -119,35 +119,60 @@
 
   function zeigen() {
     const S = window.Dashboard && Dashboard.stand && Dashboard.stand();
-    const karte = $('fh-karte');
-    if (!karte) return;
-    if (!S) { karte.hidden = true; return; }
+    const glocke = $('fh-glocke');
+    if (!glocke) return;
+    if (!S) { glocke.hidden = true; return; }
     const plan = Dashboard.plan();
     const { treffer, ausgeblendet, stand } = finden(S, plan);
-    letzte = { treffer, ausgeblendet };
-    karte.hidden = false;
-    karte.classList.toggle('warn', treffer.some((x) => x.schwer === 'rot'));
-    $('fh-zahl').textContent = treffer.length ? String(treffer.length) : '';
-    $('fh-unter').textContent = stand ? `Verglichen mit dem Konto bis ${de(stand)} und dem Archiv. Nur ein Hinweis – „Passt so“ blendet ihn aus.` : 'Ohne eingelesene Kontoauszüge prüft POSTFIX nur die Post. Mit Kontoauszügen erkennt es auch fehlende Zahlungen.';
+    letzte = { treffer, ausgeblendet, stand };
+    glocke.hidden = false;
+    $('fh-zahl').hidden = !treffer.length;
+    $('fh-zahl').textContent = treffer.length > 9 ? '9+' : String(treffer.length);
+    $('fh-zahl').classList.toggle('rot', treffer.some((x) => x.schwer === 'rot'));
+    glocke.setAttribute('aria-label', treffer.length ? `Fehlt etwas? ${treffer.length} Hinweis${treffer.length === 1 ? '' : 'e'}` : 'Fehlt etwas? Nichts offen');
+    if (fenster && !fenster.hidden) fensterFuellen();
+  }
+
+  // ---------- Fenster (öffnet sich über die Glocke oben rechts) ----------
+  let fenster = null;
+  function fensterFuellen() {
+    const { treffer, ausgeblendet, stand } = letzte;
+    const unter = stand ? `Verglichen mit dem Konto bis ${de(stand)} und dem Archiv. Nur ein Hinweis – „Passt so“ blendet ihn aus.` : 'Ohne eingelesene Kontoauszüge prüft POSTFIX nur die Post. Mit Kontoauszügen erkennt es auch fehlende Zahlungen.';
     const zeile = (x) => `<div class="db-reihe fh-zeile ${x.schwer}"><span class="db-r-name"><b>${x.titel}</b><span class="muted">${esc(x.sub)}${x.person && x.person !== 'Familie' ? ' · ' + esc(x.person) : ''}</span></span>
       <span class="db-r-wert">${x.betrag ? `<span>${esc(x.betrag)}</span>` : ''}${x.suche ? `<button class="db-link" data-fh-archiv="${esc(x.suche)}" title="Im Archiv öffnen">📄</button>` : ''}</span>
       <button class="fh-ok" data-fh-aus="${esc(x.key)}">Passt so</button></div>`;
-    $('fh-liste').innerHTML = treffer.length
+    const liste = treffer.length
       ? GRUPPEN.map(([k, t]) => { const l = treffer.filter((x) => x.gruppe === k).sort((a, b) => (a.schwer === b.schwer ? 0 : a.schwer === 'rot' ? -1 : 1)); return l.length ? `<div class="fh-gruppe">${t} (${l.length})</div>${l.map(zeile).join('')}` : ''; }).join('')
       : '<p class="fh-gut">✅ Nichts fehlt – regelmäßige Zahlungen und Post sind da, alle Rechnungen mit Betrag sind im Konto zu finden.</p>';
-    $('fh-aus').innerHTML = ausgeblendet.length ? `<details class="db-details"><summary>Ausgeblendet (${ausgeblendet.length})</summary>${ausgeblendet.map((x) => `<div class="db-reihe fh-zeile"><span class="db-r-name"><b>${x.titel}</b></span><button class="fh-ok" data-fh-wieder="${esc(x.key)}">Wieder zeigen</button></div>`).join('')}</details>` : '';
+    const aus = ausgeblendet.length ? `<details class="db-details"><summary>Ausgeblendet (${ausgeblendet.length})</summary>${ausgeblendet.map((x) => `<div class="db-reihe fh-zeile"><span class="db-r-name"><b>${x.titel}</b></span><button class="fh-ok" data-fh-wieder="${esc(x.key)}">Wieder zeigen</button></div>`).join('')}</details>` : '';
+    const n = treffer.length;
+    fenster.innerHTML = `<div class="db-detail-karte" role="dialog" aria-modal="true" aria-label="Fehlt etwas?">
+      <div class="db-detail-kopf"><div><h3>🔔 Fehlt etwas?</h3><p class="muted">${esc(unter)}</p></div><button class="icon-btn" data-fh-zu aria-label="Schließen">✕</button></div>
+      <div class="db-detail-summe"><span>${n === 1 ? '1 Hinweis' : n + ' Hinweise'}</span></div>
+      <div class="db-detail-liste">${liste}${aus}</div></div>`;
   }
 
+  function zu() { if (fenster) { fenster.hidden = true; fenster.innerHTML = ''; } document.body.classList.remove('db-offen'); }
   function init() {
-    const karte = $('fh-karte');
-    if (!karte) return;
-    karte.addEventListener('click', (e) => {
+    const glocke = $('fh-glocke');
+    if (!glocke) return;
+    fenster = document.createElement('div');
+    fenster.id = 'fh-fenster'; fenster.className = 'db-detail'; fenster.hidden = true;
+    document.body.appendChild(fenster);
+    glocke.addEventListener('click', () => {
+      if (!letzte) zeigen();
+      fensterFuellen(); fenster.hidden = false; document.body.classList.add('db-offen');
+      const x = fenster.querySelector('[data-fh-zu]'); if (x) x.focus();
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && fenster && !fenster.hidden) zu(); });
+    fenster.addEventListener('click', (e) => {
+      if (e.target === fenster || e.target.closest('[data-fh-zu]')) return zu();
       const t = e.target.closest('[data-fh-aus],[data-fh-wieder],[data-fh-archiv]');
       if (!t) return;
       const feld = (p) => { p.fehlt = p.fehlt || {}; p.fehlt.aus = p.fehlt.aus || {}; return p.fehlt; };
       if (t.dataset.fhAus) Dashboard.planSetzen((p) => { feld(p).aus[t.dataset.fhAus] = true; });
       else if (t.dataset.fhWieder) Dashboard.planSetzen((p) => { delete feld(p).aus[t.dataset.fhWieder]; });
-      else if (window.Archiv) Archiv.suchen(t.dataset.fhArchiv);
+      else if (window.Archiv) { zu(); Archiv.suchen(t.dataset.fhArchiv); }
     });
   }
   window.Fehlt = { zeigen, finden };

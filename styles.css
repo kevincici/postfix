@@ -622,21 +622,22 @@ body.db-offen { overflow: hidden; }
 .st-fuss { font-size: 12.5px; margin: 10px 0 0; }
 
 /* ===== 1.12.0: Frag die Post ===== */
-.fr-karte { margin-top: 0; border-left: 5px solid #6B7135; }
+.fr-karte { margin-top: 0; margin-bottom: 4px; padding: 10px 12px; border-left: 5px solid #6B7135; }
+.fr-karte h3 { margin: 0 0 6px; font-size: 14px; }
 .fr-form { display: flex; gap: 8px; }
-.fr-form input { flex: 1; min-width: 0; font: inherit; font-size: 15px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: inherit; }
-.fr-beispiele { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.fr-beispiele button { font: inherit; font-size: 12.5px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--text); cursor: pointer; }
+.fr-form input { flex: 1; min-width: 0; font: inherit; font-size: 15px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: inherit; }
+.fr-beispiele { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.fr-beispiele button { font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--text); cursor: pointer; }
 .fr-beispiele button:hover { border-color: var(--accent); }
-.fr-antwort { margin-top: 12px; padding: 12px 14px; background: var(--bg); border-radius: 10px; }
+.fr-antwort { margin-top: 8px; padding: 12px 14px; background: var(--bg); border-radius: 10px; }
 .fr-antwort .fr-kopf { margin: 0 0 4px; font-size: 16px; font-weight: 700; line-height: 1.4; }
 .fr-antwort .fr-wie { margin: 0 0 8px; font-size: 12.5px; }
 
 /* ===== 1.13.0: Fehlt etwas? ===== */
-.fh-karte { margin-top: 12px; border-left: 5px solid #4B5320; }
-.fh-karte.warn { border-left-color: #2E3033; }
-.fh-zahl { display: inline-block; min-width: 22px; padding: 1px 8px; margin-left: 6px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 13px; font-weight: 800; text-align: center; }
-.fh-zahl:empty { display: none; }
+.fh-glocke { position: relative; }
+.fh-zahl { position: absolute; top: 2px; right: 0; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); border: 2px solid var(--card); font-size: 11px; font-weight: 800; line-height: 14px; text-align: center; box-sizing: content-box; }
+.fh-zahl.rot { background: #2E3033; }
+.fh-glocke svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .fh-gruppe { margin: 10px 0 2px; font-size: 12.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .fh-zeile { flex-wrap: wrap; }
 .fh-zeile .db-r-name { flex: 1 1 220px; }
