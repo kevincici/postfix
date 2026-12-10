@@ -30,6 +30,7 @@
       </div>
       <div class="top-rechts">
         <span id="cv-status" class="pill">Scanner lädt …</span>
+        <button id="btn-backup" class="icon-btn" aria-label="Backup als ZIP auf Laufwerk oder USB-Stick" title="Backup als ZIP auf Laufwerk oder USB-Stick" hidden><svg viewBox="0 0 24 24"><path d="M4 15v4h16v-4M12 4v11M7.5 10.5L12 15l4.5-4.5"/></svg></button>
         <button id="btn-konto" class="icon-btn" aria-label="Kontoauszüge einlesen" title="Kontoauszüge einlesen"><svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></svg></button>
         <button id="btn-dashboard" class="icon-btn" aria-label="Dashboard: Einnahmen, Ausgaben, Abos" title="Dashboard: Einnahmen, Ausgaben, Abos"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg></button>
         <button id="btn-archiv" class="icon-btn" aria-label="Archiv durchsuchen" title="Archiv durchsuchen"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button>
@@ -396,6 +397,30 @@
     </footer>
   </section>
 
+  <!-- ===== Backup als ZIP (nur PC) ===== -->
+  <dialog id="dlg-backup" class="sheet">
+    <h2>💾 Backup als ZIP</h2>
+    <div id="bk-wahl">
+      <p class="muted">Packt <b>alles</b> in eine ZIP-Datei: alle Briefe, Archiv und Kontoumsätze aus OneDrive › POSTFIX plus das Programm. Wohin soll sie?</p>
+      <button type="button" id="bk-zuletzt" class="btn btn-primary wide" hidden></button>
+      <div class="ordner-liste" id="bk-laufwerke"></div>
+      <div class="sheet-foot"><button type="button" id="bk-anderer" class="link-btn small">Anderen Ordner wählen …</button><button type="button" id="bk-zu1" class="link-btn small">Schließen</button></div>
+      <p class="muted" style="font-size:12px">Nicht enthalten: Anmeldeschlüssel und Mail-Passwörter (an diesen PC gebunden). Das Backup enthält private Post – den Datenträger sicher aufbewahren.</p>
+    </div>
+    <div id="bk-lauf" hidden>
+      <div class="bk-schiene"><div id="bk-balken" class="bk-balken"></div></div>
+      <p id="bk-text" class="muted">Starte …</p>
+      <p id="bk-datei" class="muted" style="font-size:12px;overflow-wrap:anywhere"></p>
+      <div class="sheet-actions"><button type="button" id="bk-abbruch" class="btn btn-ghost">Abbrechen</button></div>
+    </div>
+    <div id="bk-fertig" hidden>
+      <div class="fertig"><div class="haken">✓</div><p><b>Backup fertig</b></p></div>
+      <p id="bk-ergebnis"></p>
+      <div class="sheet-actions"><button type="button" id="bk-zu2" class="btn btn-ghost">Schließen</button><button type="button" id="bk-zeigen" class="btn btn-primary wide">Im Explorer zeigen</button></div>
+    </div>
+    <p id="bk-meldung" class="status"></p>
+  </dialog>
+
   <!-- ===== PDF speichern ===== -->
   <dialog id="dlg-pdf" class="sheet">
     <form method="dialog">
@@ -511,6 +536,7 @@
   <script src="frage.js"></script>
   <script src="fehlt.js"></script>
   <script src="kontoauszuege.js"></script>
+  <script src="backup.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

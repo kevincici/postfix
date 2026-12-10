@@ -646,3 +646,10 @@ body.db-offen { overflow: hidden; }
 .fh-ok { flex: none; font: inherit; font-size: 12.5px; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--muted); cursor: pointer; }
 .fh-ok:hover { border-color: var(--accent); color: var(--text); }
 .fh-gut { margin: 0; font-size: 14px; }
+
+/* ---------- Backup ---------- */
+.bk-schiene { height: 12px; border-radius: 6px; background: var(--line); overflow: hidden; margin: 8px 0 12px; }
+.bk-balken { height: 100%; width: 0; background: var(--accent); transition: width .4s; }
+#dlg-backup .ordner-liste { margin: 12px 0 4px; }
+#dlg-backup .ordner-liste .ico { font-size: 22px; }
+#dlg-backup #bk-zuletzt { width: 100%; margin-top: 10px; }

@@ -3,7 +3,7 @@ importScripts('version.js');
 const VERSION = 'postfix-' + self.POSTFIX_VERSION;
 const FILES = [
   './', 'index.html', 'styles.css', 'app.js', 'scanner.js', 'ocr.js', 'manifest.webmanifest', 'version.js',
-  'config.js', 'classify.js', 'onedrive.js', 'weg.js', 'archiv.js', 'konto.js', 'dashboard.js', 'steuer.js', 'frage.js', 'fehlt.js', 'kontoauszuege.js', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
+  'config.js', 'classify.js', 'onedrive.js', 'weg.js', 'archiv.js', 'konto.js', 'dashboard.js', 'steuer.js', 'frage.js', 'fehlt.js', 'kontoauszuege.js', 'backup.js', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   'vendor/jspdf-4.2.1.umd.min.js', 'vendor/opencv-4.10.0.js',
 ];
 
