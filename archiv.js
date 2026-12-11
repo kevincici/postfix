@@ -1,6 +1,6 @@
 /* POSTFIX – Archiv am Handy: alle abgelegten Dokumente durchsuchen (Absender, Betreff, Nummer, Tags, Felder).
  * Quelle ist die Datei archiv.json, die der Wächter am PC in OneDrive › POSTFIX pflegt.
- * Ohne OneDrive-Verbindung wählt man sie einmal über „Archiv laden“ (Dateiauswahl → OneDrive → POSTFIX → archiv.json);
+ * Ohne OneDrive-Verbindung wählt man sie über „Aktualisieren“ (Dateiauswahl → OneDrive → POSTFIX → archiv.json);
  * mit Verbindung lädt die App sie selbst. Die Daten bleiben nur auf diesem Handy (localStorage). */
 (function () {
   'use strict';
@@ -18,6 +18,7 @@
     '🧾 Steuer': (d) => d.steuer,
     '🛡️ Garantie': (d) => d.garantie_bis && d.garantie_bis >= heute(),
     '✉️ Mail': (d) => d.quelle === 'mail',
+    '✅ Erledigt': (d) => !!d.erledigt,
   };
   let aktiv = 'Alle';
   let archiv = null;
@@ -58,13 +59,13 @@
       const ordner = d.datei.split('/').slice(0, -1).join(' › ');
       const abgelaufen = d.frist && d.frist < heute() && !d.erledigt;
       return `<article class="ar-doc${amPc && !d.fehlt ? ' klickbar' : ''}" data-i="${i}"${amPc && !d.fehlt ? ' title="Klicken: Ordner im Explorer öffnen, Brief markiert"' : ''}>
-        <div class="ar-kopf">${d.nr ? `<span class="ar-nr">${esc(d.nr)}</span>` : ''}<span>${ampel[d.ampel] || ''}</span>
+        <div class="ar-kopf">${d.nr ? `<span class="ar-nr">${esc(d.nr)}</span>` : ''}<span>${d.erledigt ? '✅' : ampel[d.ampel] || ''}</span>
           <b>${esc(d.absender || '?')}</b><span class="muted">${de(d.datum)}${d.person ? ' · ' + esc(d.person) : ''}</span></div>
         <div class="ar-betreff">${esc(d.betreff || '')}</div>
         ${d.kurz ? `<div class="ar-kurz">${esc(d.kurz)}</div>` : ''}
-        <div class="ar-meta">📁 ${esc(ordner)}${d.betrag ? ' · 💶 ' + esc(d.betrag) : ''}${d.frist ? ` · ${abgelaufen ? '⚠️' : '⏰'} ${de(d.frist)}${d.erledigt ? ' ✅' : ''}` : ''}${d.garantie_bis ? ' · 🛡️ ' + de(d.garantie_bis) : ''}${d.steuer ? ' · 🧾' : ''}${d.quelle === 'mail' ? ' · ✉️' : ''}</div>
+        <div class="ar-meta">📁 ${esc(ordner)}${d.betrag ? ' · 💶 ' + esc(d.betrag) : ''}${d.frist ? ` · ${abgelaufen ? '⚠️' : '⏰'} ${de(d.frist)}` : ''}${d.erledigt ? ` · ✅ erledigt${d.erledigt_am ? ' am ' + de(d.erledigt_am) : ''}` : ''}${d.garantie_bis ? ' · 🛡️ ' + de(d.garantie_bis) : ''}${d.steuer ? ' · 🧾' : ''}${d.quelle === 'mail' ? ' · ✉️' : ''}</div>
         ${felder ? `<div class="ar-meta">${felder}</div>` : ''}
-        <div class="ar-fuss">${(d.tags || []).map((t) => `<button class="ar-tag" data-tag="${esc(t)}">#${esc(t)}</button>`).join('')}
+        <div class="ar-fuss">${(d.tags || []).map((t) => `<button class="ar-tag" data-tag="${esc(t)}">#${esc(t)}</button>`).join('')}${hakenKnopf(d)}
           ${d.kalender && /^https:\/\/calendar\.google\.com\//.test(d.kalender) ? `<a class="ar-link" href="${esc(d.kalender)}" target="_blank" rel="noopener">📅</a>` : ''}
           ${amPc && !d.fehlt ? `<button class="ar-link" data-pc="zeigen">📂 Ordner zeigen</button><button class="ar-link" data-pc="oeffnen">📄 PDF öffnen</button>`
             : kannOeffnen && !d.fehlt ? `<button class="ar-link" data-oeffnen="${i}">📄 öffnen</button>` : ''}</div>
@@ -76,12 +77,34 @@
       try { window.open(await OneDrive.link(d.datei.split('/')), '_blank', 'noopener'); }
       catch (e) { meldung('Öffnen ging nicht: ' + e.message); }
     }));
+    box.querySelectorAll('[data-haken]').forEach((b) => b.addEventListener('click', async () => {
+      b.disabled = true;
+      try { await erledigtSetzen(b.dataset.haken, b.getAttribute('aria-pressed') !== 'true'); meldung(''); zeigen(); }
+      catch (e) { b.disabled = false; meldung('⚠️ ' + e.message); }
+    }));
     // Am PC: Klick auf den Brief öffnet den Ordner im Explorer (Brief markiert); „PDF öffnen“ öffnet ihn direkt
     if (amPc) box.querySelectorAll('article.klickbar').forEach((a) => a.addEventListener('click', (e) => {
       if (e.target.closest('a, button:not([data-pc])') || getSelection().toString()) return;   // Tags, Kalender, markierter Text
       const knopf = e.target.closest('[data-pc]');
       amPcZeigen(l[Number(a.dataset.i)].datei, knopf && knopf.dataset.pc === 'oeffnen');
     }));
+  }
+
+  // ---------- Erledigt ----------
+  // Knopf nur, wo es etwas zu tun gibt (🔴, 🟡 oder Frist) oder schon abgehakt ist – und nur am PC, dort liegt archiv.json
+  function hakenKnopf(d) {
+    if (location.port !== '47812' || !d.datei) return '';
+    if (!d.erledigt && d.ampel !== 'rot' && d.ampel !== 'gelb' && !fristVon(d)) return '';
+    return `<button type="button" class="erl-knopf" data-haken="${esc(d.datei)}" aria-pressed="${!!d.erledigt}" title="${d.erledigt ? 'Antippen: wieder als offen zeigen' : 'Bezahlt oder erledigt? Abhaken'}">${d.erledigt ? '✓ Erledigt' : 'Erledigt?'}</button>`;
+  }
+  async function erledigtSetzen(datei, erledigt) {
+    let r;
+    try { r = await fetch('/ablage/erledigt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ datei, erledigt }) }); }
+    catch { throw new Error('Der Wächter antwortet nicht – nicht gespeichert.'); }
+    if (r.status === 404) throw new Error('Der Wächter läuft noch mit einer alten Version – bitte den PC neu starten.');
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.fehler || 'Nicht gespeichert.');
+    merken(j.archiv);
   }
 
   async function amPcZeigen(datei, aufmachen) {
@@ -102,7 +125,7 @@
     catch (e) { meldung('Aus OneDrive laden ging nicht: ' + e.message); return false; }
   }
 
-  // Am PC (App vom Wächter): archiv.json direkt vom Wächter holen – kein „Archiv laden“ nötig
+  // Am PC (App vom Wächter): archiv.json direkt vom Wächter holen – keine Dateiauswahl nötig
   async function vomPc() {
     if (location.port !== '47812') return false;
     try {
@@ -121,6 +144,42 @@
     return archiv;
   }
 
+  // ---------- Knopf „Aktualisieren“ (Archiv und Dashboard) ----------
+  // Am PC bzw. mit OneDrive-Verbindung: direkt holen. Sonst Dateiauswahl: archiv.json und – wenn gewünscht – konto.json
+  const direkt = () => location.port === '47812' || !!(window.OneDrive && OneDrive.eingerichtet() && OneDrive.verbunden());
+  async function dateienLaden(dateien) {
+    const gut = [];
+    for (const f of dateien) {
+      let j;
+      try { j = JSON.parse(await f.text()); } catch { throw new Error(`„${f.name}“ ist keine POSTFIX-Datei. Bitte archiv.json (oder konto.json) wählen.`); }
+      if (j && Array.isArray(j.dokumente)) { merken(j); gut.push(`${j.dokumente.length} Dokumente`); }
+      else if (j && j.konten && Array.isArray(j.buchungen) && window.Konto) { await Konto.speichern(j); gut.push(`${j.buchungen.length} Buchungen`); }
+      else throw new Error(`„${f.name}“ ist keine POSTFIX-Datei. Bitte archiv.json (oder konto.json) wählen.`);
+    }
+    return '✓ Aktualisiert: ' + gut.join(' und ');
+  }
+  // input = verstecktes Dateifeld im Knopf; fertig(text, fehler) zeigt das Ergebnis an
+  function knopfAktualisieren(input, fertig) {
+    input.parentElement.addEventListener('click', async (e) => {
+      if (!direkt()) return;                      // Dateiauswahl öffnet sich von selbst
+      e.preventDefault();
+      const knopf = input.parentElement;
+      if (knopf.classList.contains('laedt')) return;
+      knopf.classList.add('laedt');
+      try {
+        const ok = (await vomPc()) || (await vonOneDrive());
+        if (window.Konto) await Konto.aktualisieren();
+        fertig(ok ? '✓ Aktualisiert' : problem || 'Aktualisieren ging nicht.', !ok);
+      } finally { knopf.classList.remove('laedt'); }
+    });
+    input.addEventListener('change', async () => {
+      const l = [...(input.files || [])];
+      if (!l.length) return;
+      try { fertig(await dateienLaden(l), false); } catch (err) { fertig(err.message, true); }
+      input.value = '';
+    });
+  }
+
   async function oeffnen(suche, wieder) {
     archiv = archiv || laden();
     Weg.zu('screen-archiv', wieder);
@@ -136,7 +195,8 @@
     problem: () => problem,
     aktualisieren,
     suchen: (text, wieder) => oeffnen(text, wieder),   // wieder: läuft beim Zurückkommen (z. B. Detail-Fenster)
-    dateiGewaehlt: (a) => merken(a),
+    knopfAktualisieren, direkt,
+    hakenKnopf, erledigtSetzen,
   };
 
   function init() {
@@ -150,13 +210,7 @@
     $('btn-archiv').addEventListener('click', () => oeffnen());
     $('ar-zurueck').addEventListener('click', Weg.zurueck);
     $('ar-suche').addEventListener('input', zeigen);
-    $('ar-datei').addEventListener('change', async (e) => {
-      const f = e.target.files && e.target.files[0];
-      e.target.value = '';
-      if (!f) return;
-      try { merken(JSON.parse(await f.text())); meldung(''); zeigen(); }
-      catch (err) { meldung(err instanceof SyntaxError ? 'Die Datei ist kein gültiges Archiv.' : err.message); }
-    });
+    knopfAktualisieren($('ar-datei'), (text, fehler) => { zeigen(); meldung(fehler ? '⚠️ ' + text : text); });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

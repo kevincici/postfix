@@ -72,7 +72,7 @@
     }
 
     // ---- 2: regelmäßige Post, die ausbleibt ----
-    const docs = (S.archiv.dokumente || []).filter((d) => d.datum && d.quelle !== 'konto' && !IGNORIERT.test(d.kategorie || String(d.datei || '').split('/')[0]));
+    const docs = ((S.archiv && S.archiv.dokumente) || []).filter((d) => d.datum && d.quelle !== 'konto' && !IGNORIERT.test(d.kategorie || String(d.datei || '').split('/')[0]));
     const byDok = new Map();
     for (const d of docs) {
       const betreff = String(d.betreff || '').toLowerCase().replace(MONATSWORT, ' ').replace(/\d+/g, ' ');

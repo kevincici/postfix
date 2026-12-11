@@ -653,3 +653,48 @@ body.db-offen { overflow: hidden; }
 #dlg-backup .ordner-liste { margin: 12px 0 4px; }
 #dlg-backup .ordner-liste .ico { font-size: 22px; }
 #dlg-backup #bk-zuletzt { width: 100%; margin-top: 10px; }
+
+/* ===== 1.15.0: Erledigt-Knopf (Dashboard und Archiv) ===== */
+.erl-knopf { flex: none; font: inherit; font-size: 12.5px; min-height: 32px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--accent); background: var(--card); color: var(--accent); font-weight: 700; cursor: pointer; white-space: nowrap; }
+.erl-knopf:hover { background: color-mix(in srgb, var(--salbei) 30%, var(--card)); }
+.erl-knopf[aria-pressed=true] { background: var(--salbei); border-color: var(--salbei); color: var(--text); }
+.erl-knopf:disabled { opacity: .5; cursor: default; }
+.db-haken-zeile { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--hellgrau); }
+.db-haken-zeile:first-child { border-top: 0; }
+.db-haken-zeile .db-reihe { flex: 1; min-width: 0; border-top: 0; }
+.db-haken-zeile.abgehakt .db-reihe { opacity: .65; }
+
+/* ===== 1.16.0: Datenstand, Aktualisieren, kompaktes Dashboard am Handy ===== */
+.db-stand { margin: 0 2px 8px; font-size: 12.5px; color: var(--muted); }
+.db-stand.fehler { color: var(--danger); font-weight: 600; }
+.link-btn.laedt { opacity: .5; }
+.db-tabs i, .db-tabs em { font-style: normal; }
+button.db-kachel { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; }
+@media (max-width: 600px) {
+  .db { padding-left: 12px; padding-right: 12px; }
+  .db-filter { padding: 8px 10px; gap: 6px; margin-bottom: 8px; }
+  .db-f-label { width: 44px; }
+  .db-seg button { padding: 4px 10px; font-size: 13px; }
+  /* Frag die Post: nur Eingabe und eine wischbare Zeile mit Beispielen */
+  .fr-karte { padding: 8px; border-left-width: 1px; margin-bottom: 8px; }
+  .fr-karte h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fr-form input { font-size: 16px; padding: 7px 10px; }   /* unter 16px zoomt das iPhone hinein */
+  .fr-beispiele { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .fr-beispiele button { flex: none; }
+  /* Bereiche: eine Zeile mit fünf gleich großen Knöpfen */
+  .db-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .db-tabs button { align-items: center; text-align: center; padding: 8px 2px; border-left-width: 1px; border-left-color: var(--line); min-height: 56px; }
+  .db-tabs button[data-ansicht] { border-left-color: var(--line); }
+  .db-tabs button[data-ansicht][aria-selected=true] { border-left-color: var(--accent); }
+  .db-tabs button span { font-size: 12px; font-weight: 700; }
+  .db-tabs i { display: block; font-size: 19px; line-height: 1.25; }
+  .db-tabs em, .db-tabs small { display: none; }
+  /* Kacheln: immer zwei nebeneinander, gleich hoch */
+  .db-bereich { margin-top: 10px; padding: 12px 10px; }
+  .db-kacheln { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .db-kachel { padding: 10px 12px; }
+  .db-k-titel { padding-right: 14px; }
+  .db-k-pfeil { font-size: 0 !important; }
+  .db-k-pfeil::after { content: "›"; font-size: 16px; line-height: 1; }
+  .db-karte { padding: 12px; }
+}

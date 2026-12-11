@@ -121,8 +121,8 @@
     <header class="top">
       <button id="ar-zurueck" class="icon-btn" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
       <h2 class="title">Archiv</h2>
-      <label class="link-btn small" title="archiv.json aus OneDrive › POSTFIX wählen">
-        <input id="ar-datei" type="file" accept=".json,application/json" hidden>Archiv laden
+      <label class="link-btn small" title="Neuesten Stand holen">
+        <input id="ar-datei" type="file" accept=".json,application/json" multiple hidden>↻&nbsp;Aktualisieren
       </label>
     </header>
     <div class="ar-suchleiste">
@@ -134,8 +134,8 @@
     <main class="content">
       <div id="ar-leer" class="empty" hidden>
         <h2>Noch kein Archiv geladen</h2>
-        <p>Tippe oben auf <b>Archiv laden</b> und wähle in <b>OneDrive › POSTFIX</b> die Datei <b>archiv.json</b>.
-        Der PC aktualisiert sie nach jedem Brief – zum Auffrischen einfach erneut laden.</p>
+        <p>Tippe oben auf <b>↻ Aktualisieren</b> und wähle in <b>OneDrive › POSTFIX</b> die Datei <b>archiv.json</b>.
+        Der PC schreibt sie nach jedem Brief neu – zum Auffrischen einfach wieder auf Aktualisieren tippen.</p>
         <p>Die Nummer (z. B. <b>2026-12-001</b>) steht auch auf dem Papier-Original.</p>
       </div>
       <div id="ar-liste"></div>
@@ -149,18 +149,19 @@
       <h2 class="title">Dashboard</h2>
       <div class="top-rechts">
         <button id="fh-glocke" class="icon-btn fh-glocke" aria-label="Fehlt etwas?" title="Fehlt etwas? – ausbleibende Zahlungen und Post"><svg viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21a2 2 0 0 0 4 0"/></svg><span class="fh-zahl" id="fh-zahl" hidden></span></button>
-        <label class="link-btn small" title="archiv.json aus OneDrive › POSTFIX wählen">
-          <input id="db-datei" type="file" accept=".json,application/json" hidden>Archiv laden
+        <label class="link-btn small" title="Neuesten Stand holen">
+          <input id="db-datei" type="file" accept=".json,application/json" multiple hidden>↻&nbsp;Aktualisieren
         </label>
       </div>
     </header>
     <main class="content db">
       <div id="db-leer" class="empty" hidden>
         <h2>Noch keine Daten</h2>
-        <p>Das Dashboard rechnet aus dem Archiv. Tippe oben auf <b>Archiv laden</b> und wähle in <b>OneDrive › POSTFIX</b> die Datei <b>archiv.json</b>.
+        <p>Das Dashboard rechnet aus dem Archiv. Tippe oben auf <b>↻ Aktualisieren</b> und wähle in <b>OneDrive › POSTFIX</b> die Datei <b>archiv.json</b> – für Einnahmen und Ausgaben vom Konto auch <b>konto.json</b>.
         Am PC lädt es sich von selbst.</p>
         <p class="status" id="db-problem" hidden></p>
       </div>
+      <p class="db-stand" id="db-stand" aria-live="polite" hidden></p>
       <div id="db-inhalt" hidden>
         <div class="db-filter" role="group" aria-label="Filter">
           <div class="db-f-zeile"><span class="db-f-label">Jahr</span><div class="db-seg" id="db-jahre" role="radiogroup" aria-label="Jahr"></div></div>
@@ -176,11 +177,11 @@
         </section>
 
         <nav class="db-tabs" id="db-tabs" role="tablist" aria-label="Bereich wählen">
-          <button role="tab" data-ansicht="alle"><span>🗂️ Alles</span><small>alle Bereiche</small></button>
-          <button role="tab" data-ansicht="geld" class="t-geld"><span>💶 Geld &amp; Zahlungen</span><small id="db-sprung-geld"></small></button>
-          <button role="tab" data-ansicht="post" class="t-post"><span>📬 Post &amp; Dokumente</span><small id="db-sprung-post"></small></button>
-          <button role="tab" data-ansicht="mail" class="t-mail"><span>✉️ E-Mails</span><small id="db-sprung-mail"></small></button>
-          <button role="tab" data-ansicht="steuer" class="t-steuer"><span>🧾 Steuer</span><small id="db-sprung-steuer"></small></button>
+          <button role="tab" data-ansicht="alle"><span><i>🗂️</i> Alles</span><small>alle Bereiche</small></button>
+          <button role="tab" data-ansicht="geld" class="t-geld"><span><i>💶</i> Geld<em> &amp; Zahlungen</em></span><small id="db-sprung-geld"></small></button>
+          <button role="tab" data-ansicht="post" class="t-post"><span><i>📬</i> Post<em> &amp; Dokumente</em></span><small id="db-sprung-post"></small></button>
+          <button role="tab" data-ansicht="mail" class="t-mail"><span><i>✉️</i> <em>E-</em>Mails</span><small id="db-sprung-mail"></small></button>
+          <button role="tab" data-ansicht="steuer" class="t-steuer"><span><i>🧾</i> Steuer</span><small id="db-sprung-steuer"></small></button>
         </nav>
 
         <!-- ===== Geld & Zahlungen: Konto + Beträge aus Briefen ===== -->

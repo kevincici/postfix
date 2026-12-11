@@ -650,8 +650,10 @@
     $('db-sprung-geld').textContent = `${aus >= ein ? '− ' : '+ '}${EUR0.format(Math.abs(ein - aus))} Saldo · ${abos.length} Abos`;
     $('db-sprung-post').textContent = `${offen.length} offen · ${briefListe.length - mailN} Briefe`;
     const neueste = (l) => l.slice().sort((a, b) => (b.d.datum || '').localeCompare(a.d.datum || '')).slice(0, 8);
-    const docZeile = ({ d }) =>
-      `<button class="db-reihe" data-suche="${esc(d.nr || d.absender || '')}"><span class="db-r-name"><b>${({ rot: '🔴 ', gelb: '🟡 ', gruen: '🟢 ' })[d.ampel] || ''}${esc(d.absender || '?')}${d.person ? ` <span class="muted">· ${esc(d.person)}</span>` : ''}</b><span class="muted">${esc(d.betreff || d.kurz || '')}${d.quelle === 'mail' ? ` · ✉️ ${esc(d.postfach || 'Mail')}` : ''}</span></span><span class="db-r-wert"><small>${de(d.datum)}</small></span></button>`;
+    // Zeile mit Knopf „Erledigt“ daneben (bezahlt, beantwortet …)
+    const mitHaken = (d, zeile) => `<div class="db-haken-zeile${d.erledigt ? ' abgehakt' : ''}">${zeile}${window.Archiv ? Archiv.hakenKnopf(d) : ''}</div>`;
+    const docZeile = ({ d }) => mitHaken(d,
+      `<button class="db-reihe" data-suche="${esc(d.nr || d.absender || '')}"><span class="db-r-name"><b>${d.erledigt ? '✅ ' : ({ rot: '🔴 ', gelb: '🟡 ', gruen: '🟢 ' })[d.ampel] || ''}${esc(d.absender || '?')}${d.person ? ` <span class="muted">· ${esc(d.person)}</span>` : ''}</b><span class="muted">${esc(d.betreff || d.kurz || '')}${d.quelle === 'mail' ? ` · ✉️ ${esc(d.postfach || 'Mail')}` : ''}${d.erledigt ? ` · erledigt${d.erledigt_am ? ' am ' + de(d.erledigt_am) : ''}` : ''}</span></span><span class="db-r-wert"><small>${de(d.datum)}</small></span></button>`);
     $('db-neu').innerHTML = neueste(briefListe.filter(({ d }) => d.quelle !== 'mail')).map(docZeile).join('') || '<p class="muted db-nix">Noch keine Briefe.</p>';
 
     // E-Mails
@@ -748,8 +750,8 @@
     }).join('') || '<p class="muted db-nix">Noch keine Abos erkannt. Sobald ein Vertrag, eine Abo-Rechnung oder eine Abo-Mail einsortiert wird, steht sie hier – mit Betrag pro Monat und Kündigungsfrist.</p>';
 
     // Fristen & Garantien (die nächsten)
-    $('db-fristen').innerHTML = offen.map(({ d }) => ({ d, f: fristVon(d) || '9999' })).sort((a, b) => a.f.localeCompare(b.f)).slice(0, 8).map(({ d, f }) =>
-      `<button class="db-reihe" data-suche="${esc(d.nr || d.absender || '')}"><span class="db-r-name"><b>${esc(d.absender || '?')}${d.person ? ` <span class="muted">· ${esc(d.person)}</span>` : ''}</b><span class="muted">${esc(d.betreff ? d.betreff + (d.was_tun ? ' – ' + d.was_tun : '') : d.was_tun || '')}</span></span><span class="db-r-wert">${f === '9999' ? '🔴 bald' : '⏰ ' + de(f)}</span></button>`).join('')
+    $('db-fristen').innerHTML = offen.map(({ d }) => ({ d, f: fristVon(d) || '9999' })).sort((a, b) => a.f.localeCompare(b.f)).slice(0, 8).map(({ d, f }) => mitHaken(d,
+      `<button class="db-reihe" data-suche="${esc(d.nr || d.absender || '')}"><span class="db-r-name"><b>${esc(d.absender || '?')}${d.person ? ` <span class="muted">· ${esc(d.person)}</span>` : ''}</b><span class="muted">${esc(d.betreff ? d.betreff + (d.was_tun ? ' – ' + d.was_tun : '') : d.was_tun || '')}</span></span><span class="db-r-wert">${f === '9999' ? '🔴 bald' : '⏰ ' + de(f)}</span></button>`)).join('')
       || '<p class="muted db-nix">Keine offenen Fristen.</p>';
     $('db-garantien').innerHTML = garantien.slice(0, 5).map(({ d }) =>
       `<button class="db-reihe" data-suche="${esc(d.nr || d.absender || '')}"><span class="db-r-name"><b>${esc((d.felder && d.felder.produkt) || d.betreff || '?')}</b><span class="muted">${esc(d.absender || '')}</span></span><span class="db-r-wert">🛡️ ${de(d.garantie_bis)}</span></button>`).join('')
@@ -770,11 +772,25 @@
     $('screen-dashboard').querySelectorAll('[data-suche]').forEach((b) => { if (!b.closest('#db-steuer')) b.addEventListener('click', () => Archiv.suchen(b.dataset.suche)); });
   }
 
+  // Zeile oben: wie alt sind die Daten auf diesem Gerät? (nach „Aktualisieren“ kurz das Ergebnis)
+  let standUhr = 0;
+  function standZeigen(text, fehler) {
+    const z = $('db-stand'), a = window.Archiv && Archiv.aktuell(), k = window.Konto && Konto.aktuell();
+    z.classList.toggle('fehler', !!fehler);
+    if (text) { z.textContent = fehler ? '⚠️ ' + text : text; z.hidden = false; return; }
+    const teile = [];
+    if (a && a.stand) teile.push('Post vom ' + new Date(a.stand).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }));
+    const b = k && k.buchungen && k.buchungen.length ? k.buchungen.reduce((m, x) => (x.datum > m ? x.datum : m), '') : '';
+    teile.push(b ? 'Konto bis ' + de(b).slice(0, 6) : 'ohne Konto');
+    z.hidden = !(a || b);
+    z.textContent = teile.join(' · ');
+  }
+
   async function oeffnen() {
     Weg.zu('screen-dashboard');
-    zeigen();
+    zeigen(); standZeigen();
     await Promise.all([window.Archiv && Archiv.aktualisieren(), window.Konto && Konto.aktualisieren(), postfaecherLaden()]);
-    zeigen();
+    zeigen(); standZeigen();
   }
 
   function init() {
@@ -783,6 +799,15 @@
     const fenster = document.createElement('div');
     fenster.id = 'db-detail'; fenster.className = 'db-detail'; fenster.hidden = true;
     document.body.appendChild(fenster);
+    $('screen-dashboard').addEventListener('click', async (e) => {
+      const h = e.target.closest('[data-haken]');
+      if (!h) return;
+      h.disabled = true;
+      let fehler = '';
+      try { await Archiv.erledigtSetzen(h.dataset.haken, h.getAttribute('aria-pressed') !== 'true'); } catch (err) { fehler = err.message; }
+      zeigen();
+      if (fehler) { $('db-hinweis').hidden = false; $('db-hinweis').textContent = '⚠️ ' + fehler; $('db-hinweis').scrollIntoView({ block: 'center' }); }
+    });
     $('screen-dashboard').addEventListener('click', (e) => {
       const el = e.target.closest('[data-detail]');
       if (el && !el.classList.contains('db-treffer')) detailOeffnen(el);
@@ -815,12 +840,9 @@
       const w = $('db-diagramm').clientWidth;
       if ($('screen-dashboard').classList.contains('active') && w && Math.abs(w - breite) > 20) { breite = w; zeigen(); }
     });
-    $('db-datei').addEventListener('change', async (e) => {
-      const f = e.target.files && e.target.files[0];
-      e.target.value = '';
-      if (!f) return;
-      try { Archiv.dateiGewaehlt(JSON.parse(await f.text())); zeigen(); }
-      catch { alert('Die Datei ist kein gültiges POSTFIX-Archiv (archiv.json).'); }
+    Archiv.knopfAktualisieren($('db-datei'), (text, fehler) => {
+      zeigen(); standZeigen(text, fehler);
+      clearTimeout(standUhr); standUhr = setTimeout(() => standZeigen(), fehler ? 15000 : 5000);
     });
   }
 

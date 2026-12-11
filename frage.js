@@ -75,7 +75,7 @@
 
   function antworten(frage) {
     const S = window.Dashboard && Dashboard.stand && Dashboard.stand();
-    if (!S) return '<p class="muted">Das Dashboard hat noch keine Daten – bitte kurz warten oder das Archiv laden.</p>';
+    if (!S) return '<p class="muted">Das Dashboard hat noch keine Daten – bitte kurz warten oder oben auf Aktualisieren tippen.</p>';
     const f = zerlegen(frage, S);
     const thema = f.gruppen.map((g) => g.wort).join(' ');
     const wann = f.monat ? `${MONATSN[Number(f.monat.slice(5, 7)) - 1]} ${f.monat.slice(0, 4)}` : f.jahr ? String(f.jahr) : 'in allen Jahren';
@@ -135,6 +135,7 @@
     const form = $('fr-form');
     if (!form) return;
     $('fr-beispiele').innerHTML = BEISPIELE.map((b) => `<button type="button">${esc(b)}</button>`).join('');
+    if (matchMedia('(max-width: 600px)').matches) $('fr-eingabe').placeholder = 'Frag die Post …';
     const fragen = (text) => {
       if (!text.trim()) return;
       const box = $('fr-antwort');
