@@ -68,7 +68,8 @@
         <div class="ar-fuss">${(d.tags || []).map((t) => `<button class="ar-tag" data-tag="${esc(t)}">#${esc(t)}</button>`).join('')}${hakenKnopf(d)}
           ${d.kalender && /^https:\/\/calendar\.google\.com\//.test(d.kalender) ? `<a class="ar-link" href="${esc(d.kalender)}" target="_blank" rel="noopener">📅</a>` : ''}
           ${amPc && !d.fehlt ? `<button class="ar-link" data-pc="zeigen">📂 Ordner zeigen</button><button class="ar-link" data-pc="oeffnen">📄 PDF öffnen</button>`
-            : kannOeffnen && !d.fehlt ? `<button class="ar-link" data-oeffnen="${i}">📄 öffnen</button>` : ''}</div>
+            : kannOeffnen && !d.fehlt ? `<button class="ar-link" data-oeffnen="${i}">📄 öffnen</button>`
+            : !d.fehlt ? `<label class="ar-link" title="Öffnet die Dateiauswahl: OneDrive › POSTFIX › ${esc(d.datei.split('/').join(' › '))}">📄 öffnen<input type="file" accept="application/pdf,image/*,.pdf,.docx" data-waehlen="${i}" hidden></label>` : ''}</div>
       </article>`;
     }).join('') || '<p class="muted ar-nichts">Nichts gefunden.</p>';
     box.querySelectorAll('[data-tag]').forEach((b) => b.addEventListener('click', () => { $('ar-suche').value = '#' + b.dataset.tag; zeigen(); }));
@@ -77,6 +78,18 @@
       try { window.open(await OneDrive.link(d.datei.split('/')), '_blank', 'noopener'); }
       catch (e) { meldung('Öffnen ging nicht: ' + e.message); }
     }));
+    // Ohne OneDrive-Verbindung (Handy): Dateiauswahl, dort OneDrive › POSTFIX › Ordner › Datei wählen
+    box.querySelectorAll('[data-waehlen]').forEach((inp) => {
+      const d = l[Number(inp.dataset.waehlen)];
+      const name = d.datei.split('/').pop();
+      inp.parentElement.addEventListener('click', () => meldung(`📄 In der Auswahl OneDrive › POSTFIX › ${d.datei.split('/').slice(0, -1).join(' › ')} öffnen und „${name}“ wählen.`));
+      inp.addEventListener('change', () => {
+        const f = inp.files && inp.files[0];
+        inp.value = '';
+        if (!f) return;
+        dateiZeigen(f, f.name === name ? '' : `Hinweis: gewählt wurde „${f.name}“, gesucht war „${name}“.`);
+      });
+    });
     box.querySelectorAll('[data-haken]').forEach((b) => b.addEventListener('click', async () => {
       b.disabled = true;
       try { await erledigtSetzen(b.dataset.haken, b.getAttribute('aria-pressed') !== 'true'); meldung(''); zeigen(); }
@@ -118,6 +131,22 @@
   }
 
   function meldung(t) { const m = $('ar-meldung'); m.textContent = t; m.hidden = !t; }
+
+  // Gewählte Datei anzeigen. Blockt der Browser das neue Fenster, gibt es einen Knopf zum Antippen.
+  let letzteUrl = '';
+  function dateiZeigen(f, hinweis) {
+    if (letzteUrl) URL.revokeObjectURL(letzteUrl);
+    letzteUrl = URL.createObjectURL(f);
+    const fenster = window.open(letzteUrl, '_blank');
+    const m = $('ar-meldung');
+    m.textContent = hinweis ? hinweis + ' ' : '';
+    if (!fenster) {
+      const a = document.createElement('a');
+      a.href = letzteUrl; a.target = '_blank'; a.className = 'ar-link'; a.textContent = `📄 ${f.name} anzeigen`;
+      m.appendChild(a);
+    }
+    m.hidden = !m.textContent && !m.firstChild;
+  }
 
   async function vonOneDrive() {
     if (!(window.OneDrive && OneDrive.eingerichtet() && OneDrive.verbunden())) return false;
