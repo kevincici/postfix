@@ -69,6 +69,7 @@
           ${d.kalender && /^https:\/\/calendar\.google\.com\//.test(d.kalender) ? `<a class="ar-link" href="${esc(d.kalender)}" target="_blank" rel="noopener">📅</a>` : ''}
           ${amPc && !d.fehlt ? `<button class="ar-link" data-pc="zeigen">📂 Ordner zeigen</button><button class="ar-link" data-pc="oeffnen">📄 PDF öffnen</button>`
             : kannOeffnen && !d.fehlt ? `<button class="ar-link" data-oeffnen="${i}">📄 öffnen</button>`
+            : !d.fehlt && /^https:\/\/onedrive\.live\.com\/\?id=[0-9A-F]{16}!s[0-9a-f]{32}&cid=[0-9A-F]{16}$/.test(d.od || '') ? `<a class="ar-link" href="${esc(d.od)}" target="_blank" rel="noopener">📄 öffnen</a>`
             : !d.fehlt ? `<label class="ar-link" title="Öffnet die Dateiauswahl: OneDrive › POSTFIX › ${esc(d.datei.split('/').join(' › '))}">📄 öffnen<input type="file" accept="application/pdf,image/*,.pdf,.docx" data-waehlen="${i}" hidden></label>` : ''}</div>
       </article>`;
     }).join('') || '<p class="muted ar-nichts">Nichts gefunden.</p>';

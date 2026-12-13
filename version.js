@@ -1,2 +1,2 @@
 /* POSTFIX-Version: EINZIGE Stelle. Bei jeder Änderung an app/ erhöhen (App-Kopf + Offline-Speicher). */
-self.POSTFIX_VERSION = '1.16.1';
+self.POSTFIX_VERSION = '1.17.0';
