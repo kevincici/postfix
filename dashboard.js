@@ -94,7 +94,7 @@
     box.innerHTML = postfachStand.map((p) => `<div class="db-reihe"><span class="db-r-name"><b>${p.eingerichtet ? (p.fehler ? '⚠️' : '✅') : '⚪'} ${esc(p.name)}</b>
       <span class="muted">${p.eingerichtet ? `${esc(p.adresse || '')} · ${p.id === 'gmail' ? 'Label' : 'Ordner'} „${esc(p.ordner || 'POSTFIX')}“ · zuletzt geprüft ${zeit(p.letzterAbruf)}${p.fehler ? ` · <span class="db-minus">${esc(p.fehler)}</span>` : ''}`
         : `noch nicht eingerichtet – am PC <b>${esc(p.einrichten)}</b> starten`}</span></span>
-      <span class="db-r-wert">${p.eingerichtet ? `${p.geholt || 0}<small class="muted">Mails geholt</small>` : ''}</span></div>`).join('');
+      <span class="db-r-wert">${p.eingerichtet ? `<button type="button" class="db-link" data-detail="postfach" data-postfach="${esc(p.name)}" title="Zeigt, welche Mails geholt wurden und wo sie liegen">${p.geholt || 0} Mails ansehen ›</button>` : ''}</span></div>`).join('');
   }
 
   // ---------- Geld aus einem Dokument ----------
@@ -506,9 +506,38 @@
       <span class="db-r-wert"><span class="${g.richtung === 'einnahme' ? 'db-plus' : ''}">${vorz(g)}${eur(g.betrag)}</span><small class="muted">${de(datumVon(p))}</small>${suche ? `<button class="db-link" data-archiv="${esc(suche)}" title="Brief im Archiv öffnen">📄 Archiv</button>` : ''}</span></div>`;
   }
 
+  // Liste von Dokumenten (Post, Mails): nach Ordner gruppiert, jedes lässt sich öffnen
+  const amPc = () => location.port === '47812';
+  const ordnerVon = (x) => String(x.datei || '').split('/').slice(0, -1).join(' › ');
+  function docEintrag(x) {
+    const suche = x.nr || x.betreff || x.absender || '';
+    const knoepfe = amPc()
+      ? `<button type="button" class="db-link" data-pc="oeffnen" data-datei="${esc(x.datei)}">📄 Öffnen</button><button type="button" class="db-link" data-pc="zeigen" data-datei="${esc(x.datei)}">📂 Ordner</button>`
+      : `<button type="button" class="db-link" data-archiv="${esc(suche)}">📄 Archiv</button>`;
+    return `<div class="db-reihe db-posten"><span class="db-r-name"><b>${esc(x.absender || '?')}</b><span class="muted">${esc(x.betreff || x.kurz || '')}</span>
+      <span class="muted db-marken">📁 ${esc(x.duplikat ? 'war schon da → _Duplikate' : ordnerVon(x))}${x.quelle === 'mail' || x.postfach ? ` · ✉️ ${esc(x.postfach || 'Mail')}` : ''}</span></span>
+      <span class="db-r-wert"><small class="muted">${de(x.datum)}</small>${knoepfe}</span></div>`;
+  }
+  function docsKoerper(docs) {
+    const m = new Map();
+    for (const x of docs) { const k = x.duplikat ? 'Duplikate (schon vorhanden)' : String(x.datei || '').split('/')[0]; (m.get(k) || m.set(k, []).get(k)).push(x); }
+    const gruppen = [...m.entries()].sort((a, b) => b[1].length - a[1].length);
+    return gruppen.map(([k, l]) => `<details class="db-gruppe"${docs.length <= 25 ? ' open' : ''}><summary><span class="db-r-name"><b>📁 ${esc(k)}</b></span><span class="db-r-wert">${l.length}</span></summary>${l.slice().sort((a, b) => String(b.datum || '').localeCompare(String(a.datum || ''))).map(docEintrag).join('')}</details>`).join('');
+  }
+
   function detailZeigen() {
     if (!dt) return;
     const box = $('db-detail');
+    if (dt.docs) {
+      box.innerHTML = `<div class="db-detail-karte" role="dialog" aria-modal="true" aria-label="${esc(dt.titel)}">
+        <div class="db-detail-kopf"><div><h3>${esc(dt.titel)}</h3><p class="muted">${esc(dt.unter || '')}</p></div><button class="icon-btn" id="db-detail-zu" aria-label="Schließen">✕</button></div>
+        <div class="db-detail-summe"><span>Anzahl</span><b>${dt.docs.length}</b></div>
+        <div class="db-detail-liste">${docsKoerper(dt.docs) || '<p class="muted db-nix">Hier ist gerade nichts.</p>'}</div></div>`;
+      box.hidden = false;
+      document.body.classList.add('db-offen');
+      box.querySelector('#db-detail-zu').focus();
+      return;
+    }
     const sum = (l) => l.reduce((s, p) => s + (p.g.richtung === 'einnahme' ? p.g.betrag : -p.g.betrag), 0);
     const gemischt = new Set(dt.posten.map((p) => p.g.richtung)).size > 1;
     const total = gemischt ? sum(dt.posten) : dt.posten.reduce((s, p) => s + p.g.betrag, 0);
@@ -541,7 +570,12 @@
     if (!ctx) return;
     const z = ctx.zr, l = ctx.imZeitraum;
     const art = el.dataset.detail;
-    if (art === 'ein') dt = { titel: 'Einnahmen', unter: `Woher das Geld kommt · ${z}`, posten: l.filter(({ g }) => g.richtung === 'einnahme'), modus: 'art' };
+    if (ctx.listen[art]) { const [titel, unter, docs] = ctx.listen[art]; dt = { titel, unter, docs, posten: [] }; }
+    else if (art === 'postfach') {
+      const n = el.dataset.postfach;
+      dt = { titel: `${n}: geholte Mails`, unter: 'Alle Dokumente aus diesen Mails (eine Mail kann mehrere Anhänge haben) und wo sie liegen', docs: ctx.mailEingang.filter((x) => x.postfach === n), posten: [] };
+    }
+    else if (art === 'ein') dt = { titel: 'Einnahmen', unter: `Woher das Geld kommt · ${z}`, posten: l.filter(({ g }) => g.richtung === 'einnahme'), modus: 'art' };
     else if (art === 'aus') dt = { titel: 'Ausgaben', unter: `Wofür das Geld geht · ${z}`, posten: l.filter(({ g }) => g.richtung === 'ausgabe'), modus: 'art' };
     else if (art === 'saldo') dt = { titel: 'Saldo', unter: `Einnahmen minus Ausgaben · ${z}`, posten: l, modus: 'datum' };
     else if (art === 'abos') dt = { titel: 'Abos & Verträge', unter: 'Laufende Zahlungen, auf den Monat umgerechnet', posten: [], abos: ctx.abos, aboMonat: ctx.aboMonat };
@@ -638,32 +672,44 @@
       kachel('Ausgaben', eur(aus), anzahl(imZeitraum.filter(({ g }) => g.richtung === 'ausgabe')), 'aus', 'aus') +
       kachel('Saldo', (ein - aus >= 0 ? '+ ' : '− ') + eur(Math.abs(ein - aus)), jahr === 'alle' ? 'alle Jahre' : 'im Jahr ' + jahr, '', 'saldo') +
       kachel('Abos & Verträge', eur(aboMonat) + '<small>pro Monat</small>', abos.length ? `${abos.length} laufend · ${EUR0.format(aboMonat * 12)} im Jahr` : 'noch keine erkannt', '', 'abos');
-    ctx = { imZeitraum, abos, aboMonat, zr: jahr === 'alle' ? 'alle Jahre' : String(jahr) };
+    ctx = { imZeitraum, abos, aboMonat, zr: jahr === 'alle' ? 'alle Jahre' : String(jahr), listen: {}, mailEingang: (archiv && archiv.mail_eingang) || [] };
     // Post & Dokumente
     const mailN = briefListe.filter(({ d }) => d.quelle === 'mail').length;
     const rot = briefListe.filter(({ d }) => d.ampel === 'rot' && !d.erledigt).length;
+    const docs = (l) => l.map((p) => p.d);
+    const postMails = briefListe.filter(({ d }) => d.quelle === 'mail');
+    Object.assign(ctx.listen, {
+      offen: ['Offene Fristen', 'Mit Frist oder dringend', docs(offen)],
+      garantien: ['Garantien aktiv', 'Noch nicht abgelaufen', docs(garantien)],
+      alle: ['Alle Dokumente', 'Nach Ordner – antippen zum Aufklappen', docs(briefListe)],
+      rot: ['Zu erledigen', 'Rot markiert und noch offen', docs(briefListe.filter(({ d }) => d.ampel === 'rot' && !d.erledigt))],
+      mails: ['E-Mail-Dokumente', 'Alles, was per Mail kam', docs(postMails)],
+      mailrot: ['Mails: zu erledigen', 'Rot markiert und noch offen', docs(postMails.filter(({ d }) => d.ampel === 'rot' && !d.erledigt))],
+      mailfrist: ['Mails mit Frist', 'Aus Mails', docs(offen.filter(({ d }) => d.quelle === 'mail'))],
+    });
     $('db-post-kacheln').innerHTML =
-      kachel('Offene Fristen', String(offen.length), offen.length ? (offen.some(({ d }) => fristVon(d)) ? 'nächste ' + de(offen.map(({ d }) => fristVon(d)).filter(Boolean).sort()[0]) : 'bald erledigen') : 'alles erledigt') +
-      kachel('Garantien aktiv', String(garantien.length), garantien.length ? 'nächste endet ' + de(garantien[0].d.garantie_bis) : '—') +
-      kachel('Dokumente', String(briefListe.length), `${briefListe.length - mailN} Briefe/Scans · ${mailN} Mails`) +
-      kachel('Zu erledigen', String(rot), rot ? '🔴 wichtig' : 'nichts Dringendes');
+      kachel('Offene Fristen', String(offen.length), offen.length ? (offen.some(({ d }) => fristVon(d)) ? 'nächste ' + de(offen.map(({ d }) => fristVon(d)).filter(Boolean).sort()[0]) : 'bald erledigen') : 'alles erledigt', '', 'offen') +
+      kachel('Garantien aktiv', String(garantien.length), garantien.length ? 'nächste endet ' + de(garantien[0].d.garantie_bis) : '—', '', 'garantien') +
+      kachel('Dokumente', String(briefListe.length), `${briefListe.length - mailN} Briefe/Scans · ${mailN} Mails`, '', 'alle') +
+      kachel('Zu erledigen', String(rot), rot ? '🔴 wichtig' : 'nichts Dringendes', '', 'rot');
     $('db-sprung-geld').textContent = `${aus >= ein ? '− ' : '+ '}${EUR0.format(Math.abs(ein - aus))} Saldo · ${abos.length} Abos`;
     $('db-sprung-post').textContent = `${offen.length} offen · ${briefListe.length - mailN} Briefe`;
-    const neueste = (l) => l.slice().sort((a, b) => (b.d.datum || '').localeCompare(a.d.datum || '')).slice(0, 8);
+    // Neueste = zuletzt eingegangen (nicht Briefdatum): ein alter Brief, heute gescannt oder gemailt, steht oben
+    const neueste = (l) => l.slice().sort((a, b) => (b.d.abgelegt || '').localeCompare(a.d.abgelegt || '') || (a.d.quelle === 'ordner') - (b.d.quelle === 'ordner') || (b.d.datum || '').localeCompare(a.d.datum || '')).slice(0, 15);
     // Zeile mit Knopf „Erledigt“ daneben (bezahlt, beantwortet …)
     const mitHaken = (d, zeile) => `<div class="db-haken-zeile${d.erledigt ? ' abgehakt' : ''}">${zeile}${window.Archiv ? Archiv.hakenKnopf(d) : ''}</div>`;
     const docZeile = ({ d }) => mitHaken(d,
-      `<button class="db-reihe" data-suche="${esc(d.nr || d.absender || '')}"><span class="db-r-name"><b>${d.erledigt ? '✅ ' : ({ rot: '🔴 ', gelb: '🟡 ', gruen: '🟢 ' })[d.ampel] || ''}${esc(d.absender || '?')}${d.person ? ` <span class="muted">· ${esc(d.person)}</span>` : ''}</b><span class="muted">${esc(d.betreff || d.kurz || '')}${d.quelle === 'mail' ? ` · ✉️ ${esc(d.postfach || 'Mail')}` : ''}${d.erledigt ? ` · erledigt${d.erledigt_am ? ' am ' + de(d.erledigt_am) : ''}` : ''}</span></span><span class="db-r-wert"><small>${de(d.datum)}</small></span></button>`);
-    $('db-neu').innerHTML = neueste(briefListe.filter(({ d }) => d.quelle !== 'mail')).map(docZeile).join('') || '<p class="muted db-nix">Noch keine Briefe.</p>';
+      `<button class="db-reihe" data-suche="${esc(d.nr || d.betreff || d.absender || '')}"><span class="db-r-name"><b>${d.erledigt ? '✅ ' : ({ rot: '🔴 ', gelb: '🟡 ', gruen: '🟢 ' })[d.ampel] || ''}${esc(d.absender || '?')}${d.person ? ` <span class="muted">· ${esc(d.person)}</span>` : ''}</b><span class="muted">${esc(d.betreff || d.kurz || '')}${d.quelle === 'mail' ? ` · ✉️ ${esc(d.postfach || 'Mail')}` : ''}${d.erledigt ? ` · erledigt${d.erledigt_am ? ' am ' + de(d.erledigt_am) : ''}` : ''}</span></span><span class="db-r-wert"><small>${de(d.datum)}</small></span></button>`);
+    $('db-neu').innerHTML = neueste(briefListe).map(docZeile).join('') || '<p class="muted db-nix">Noch keine Briefe.</p>';
 
     // E-Mails
     const mailListe = briefListe.filter(({ d }) => d.quelle === 'mail');
     const proPostfach = (n) => mailListe.filter(({ d }) => (d.postfach || 'Gmail') === n).length;
     const mailRot = mailListe.filter(({ d }) => d.ampel === 'rot' && !d.erledigt).length;
     $('db-mail-kacheln').innerHTML =
-      kachel('E-Mail-Dokumente', String(mailN), mailN ? `${proPostfach('Yahoo')} Yahoo · ${proPostfach('Gmail')} Gmail` : 'noch keine') +
-      kachel('Zu erledigen', String(mailRot), mailRot ? '🔴 wichtig' : 'nichts Dringendes') +
-      kachel('Mit Frist', String(offen.filter(({ d }) => d.quelle === 'mail').length), 'aus Mails');
+      kachel('E-Mail-Dokumente', String(mailN), mailN ? `${proPostfach('Yahoo')} Yahoo · ${proPostfach('Gmail')} Gmail` : 'noch keine', '', 'mails') +
+      kachel('Zu erledigen', String(mailRot), mailRot ? '🔴 wichtig' : 'nichts Dringendes', '', 'mailrot') +
+      kachel('Mit Frist', String(offen.filter(({ d }) => d.quelle === 'mail').length), 'aus Mails', '', 'mailfrist');
     $('db-sprung-mail').textContent = `${mailN} Mail${mailN === 1 ? '' : 's'}${mailRot ? ` · ${mailRot} 🔴` : ''}`;
     $('db-mails').innerHTML = neueste(mailListe).map(docZeile).join('') || '<p class="muted db-nix">Noch keine Mails abgelegt. Sobald ein Postfach eingerichtet ist, stehen die wichtigen Mails hier.</p>';
     postfaecherZeigen();
@@ -816,6 +862,8 @@
       if (e.target === fenster || e.target.closest('#db-detail-zu')) return detailSchliessen();
       const m = e.target.closest('[data-modus]');
       if (m && dt) { dt.modus = m.dataset.modus; detailZeigen(); return; }
+      const pc = e.target.closest('[data-pc]');
+      if (pc) { Archiv.pc(pc.dataset.datei, pc.dataset.pc === 'oeffnen'); return; }
       const a = e.target.closest('[data-archiv]');
       if (a) {
         const q = a.dataset.archiv, offen = dt, oben = (fenster.querySelector('.db-detail-liste') || {}).scrollTop || 0;
@@ -835,6 +883,13 @@
       ansichtZeigen(); $('db-tabs').scrollIntoView({ block: 'nearest' });
     });
     $('db-zurueck').addEventListener('click', Weg.zurueck);
+    // Live: solange das Dashboard offen ist, am PC alle 30 Sekunden neu holen
+    setInterval(async () => {
+      if (location.port !== '47812' || dt || document.hidden || !$('screen-dashboard').classList.contains('active') || !window.Archiv) return;
+      const vorher = (Archiv.aktuell() || {}).stand;
+      await Promise.all([Archiv.aktualisieren(), postfaecherLaden()]);
+      if ((Archiv.aktuell() || {}).stand !== vorher) { zeigen(); standZeigen(); }
+    }, 30000);
     let breite = 0;
     window.addEventListener('resize', () => {
       const w = $('db-diagramm').clientWidth;

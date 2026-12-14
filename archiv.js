@@ -37,18 +37,73 @@
     return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : '';
   }
 
+  // ---------- Suche: ganzer Dokumenttext, egal ob mit Umlauten, Akzenten, Leerzeichen oder kleinem Tippfehler ----------
+  const falten = (s) => String(s || '').toLowerCase().replace(/ß/g, 'ss').replace(/đ/g, 'd')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/([aou])e/g, '$1');
+  const eng = (s) => s.replace(/[^a-z0-9]+/g, '');
+  const merk = new WeakMap();
+  function suchtext(d) {
+    let m = merk.get(d);
+    if (!m) {
+      const t = falten([d.nr, d.datum, de(d.datum), d.absender, d.betreff, d.person, d.kategorie, d.kurz, d.was_tun, d.betrag,
+        (d.tags || []).map((x) => '#' + x).join(' '), Object.values(d.felder || {}).join(' '), d.datei, d.postfach, d.text].join(' '));
+      merk.set(d, m = { t, e: eng(t) });
+    }
+    return m;
+  }
+  // Kommt das Wort mit höchstens einem vertauschten, fehlenden oder zusätzlichen Zeichen vor?
+  function ungefaehr(text, wort) {
+    const n = wort.length;
+    let vor = Array.from({ length: n + 1 }, (_, i) => i);
+    for (let j = 0; j < text.length; j++) {
+      const jetzt = [0];
+      for (let i = 1; i <= n; i++) jetzt[i] = Math.min(vor[i - 1] + (wort[i - 1] === text[j] ? 0 : 1), vor[i] + 1, jetzt[i - 1] + 1);
+      if (jetzt[n] <= 1) return true;
+      vor = jetzt;
+    }
+    return false;
+  }
+  // 2 = alle Wörter gefunden, 1 = nur mit kleiner Abweichung, 0 = passt nicht
+  function passt(d, woerter) {
+    const { t, e } = suchtext(d);
+    let art = 2;
+    for (const w of woerter) {
+      const x = eng(w);
+      if (t.includes(w) || (x.length > 2 && e.includes(x))) continue;
+      if (x.length >= 5 && !/^\d+$/.test(x) && ungefaehr(e, x)) { art = 1; continue; }
+      return 0;
+    }
+    return art;
+  }
+  // Fundstelle im Dokumenttext zeigen, damit man sieht, warum etwas gefunden wurde
+  function fundstelle(d) {
+    const w = $('ar-suche').value.split(/\s+/).filter((x) => x.length > 2);
+    if (!w.length || !d.text) return '';
+    const klein = d.text.toLowerCase();
+    let i = -1;
+    for (const x of w) { i = klein.indexOf(x.toLowerCase()); if (i < 0 && x.length > 5) i = klein.indexOf(x.slice(0, 4).toLowerCase()); if (i >= 0) break; }
+    if (i < 0) return '';
+    return `<div class="ar-fund">… ${esc(d.text.slice(Math.max(0, i - 50), i + 90))} …</div>`;
+  }
+
   function zeigen() {
     const box = $('ar-liste');
     const leer = $('ar-leer');
     document.querySelectorAll('#ar-chips .chip').forEach((b) => b.classList.toggle('on', b.dataset.f === aktiv));
     if (!archiv) { box.innerHTML = ''; leer.hidden = false; $('ar-stand').textContent = ''; return; }
     leer.hidden = true;
-    const w = $('ar-suche').value.toLowerCase().split(/\s+/).filter(Boolean);
-    let l = archiv.dokumente.filter(FILTER[aktiv]).filter((d) => {
-      const t = [d.nr, d.datum, de(d.datum), d.absender, d.betreff, d.person, d.kategorie, d.kurz, d.was_tun, d.betrag,
-        (d.tags || []).map((x) => '#' + x).join(' '), Object.values(d.felder || {}).join(' '), d.datei].join(' ').toLowerCase();
-      return w.every((x) => t.includes(x));
-    });
+    const w = $('ar-suche').value.split(/\s+/).map(falten).filter(Boolean);
+    const genau = [], aehnlich = [];
+    for (const d of archiv.dokumente.filter(FILTER[aktiv])) {
+      const art = passt(d, w);
+      if (art === 2) genau.push(d); else if (art === 1) aehnlich.push(d);
+    }
+    let l = genau.concat(aehnlich);
+    // Mehrere Wörter, die zusammen genau so im Dokument stehen („gorni kat“): nur diese zeigen
+    if (w.length > 1) {
+      const zusammen = l.filter((d) => passt(d, [w.join('')]));
+      if (zusammen.length) l = zusammen;
+    }
     if (aktiv === '⏰ Fristen') l = l.sort((a, b) => fristVon(a).localeCompare(fristVon(b)));
     $('ar-stand').textContent = `${l.length} von ${archiv.dokumente.length} · Stand ${archiv.stand ? new Date(archiv.stand).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '?'}`;
     const amPc = location.port === '47812';   // App vom Wächter: Dateien liegen auf diesem PC
@@ -62,7 +117,7 @@
         <div class="ar-kopf">${d.nr ? `<span class="ar-nr">${esc(d.nr)}</span>` : ''}<span>${d.erledigt ? '✅' : ampel[d.ampel] || ''}</span>
           <b>${esc(d.absender || '?')}</b><span class="muted">${de(d.datum)}${d.person ? ' · ' + esc(d.person) : ''}</span></div>
         <div class="ar-betreff">${esc(d.betreff || '')}</div>
-        ${d.kurz ? `<div class="ar-kurz">${esc(d.kurz)}</div>` : ''}
+        ${d.kurz ? `<div class="ar-kurz">${esc(d.kurz)}</div>` : ''}${fundstelle(d)}
         <div class="ar-meta">📁 ${esc(ordner)}${d.betrag ? ' · 💶 ' + esc(d.betrag) : ''}${d.frist ? ` · ${abgelaufen ? '⚠️' : '⏰'} ${de(d.frist)}` : ''}${d.erledigt ? ` · ✅ erledigt${d.erledigt_am ? ' am ' + de(d.erledigt_am) : ''}` : ''}${d.garantie_bis ? ' · 🛡️ ' + de(d.garantie_bis) : ''}${d.steuer ? ' · 🧾' : ''}${d.quelle === 'mail' ? ' · ✉️' : ''}</div>
         ${felder ? `<div class="ar-meta">${felder}</div>` : ''}
         <div class="ar-fuss">${(d.tags || []).map((t) => `<button class="ar-tag" data-tag="${esc(t)}">#${esc(t)}</button>`).join('')}${hakenKnopf(d)}
@@ -227,6 +282,7 @@
     suchen: (text, wieder) => oeffnen(text, wieder),   // wieder: läuft beim Zurückkommen (z. B. Detail-Fenster)
     knopfAktualisieren, direkt,
     hakenKnopf, erledigtSetzen,
+    pc: (datei, aufmachen) => amPcZeigen(datei, aufmachen),
   };
 
   function init() {
@@ -237,7 +293,7 @@
       b.addEventListener('click', () => { aktiv = k; zeigen(); });
       chips.append(b);
     }
-    $('btn-archiv').addEventListener('click', () => oeffnen());
+    $('btn-archiv').addEventListener('click', () => { oeffnen(); if (matchMedia('(pointer: fine)').matches) $('ar-suche').focus(); });
     $('ar-zurueck').addEventListener('click', Weg.zurueck);
     $('ar-suche').addEventListener('input', zeigen);
     knopfAktualisieren($('ar-datei'), (text, fehler) => { zeigen(); meldung(fehler ? '⚠️ ' + text : text); });

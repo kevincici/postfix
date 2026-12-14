@@ -199,12 +199,17 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 }
 .ordner-liste button.aktiv { border-color: var(--accent); }
 .ordner-liste .neu { display: flex; gap: 8px; }
+.ordner-liste { grid-auto-rows: max-content; }
 .ordner-liste .kat-gruppe { display: grid; gap: 6px; }
-.ordner-liste .kat-unter { display: flex; flex-wrap: wrap; gap: 6px; padding-left: 26px; }
-.ordner-liste .kat-unter:empty { display: none; }
-.ordner-liste button.kat-chip { padding: 5px 11px; border-radius: 999px; font-size: 13.5px; min-height: 32px;
-  background: color-mix(in srgb, var(--salbei) 16%, var(--card)); }
-.ordner-liste button.kat-chip::before { content: '📁'; font-size: 12px; margin-right: -4px; }
+.ordner-liste button.kat-kopf span { flex: 1; }
+.ordner-liste button.kat-kopf small { font-size: 12px; font-weight: 700; color: var(--muted); }
+.ordner-liste button.kat-kopf i { font-style: normal; color: var(--muted); transition: transform .15s; }
+.ordner-liste .kat-gruppe.offen > .kat-kopf { border-color: var(--accent); }
+.ordner-liste .kat-gruppe.offen > .kat-kopf i { transform: rotate(180deg); }
+.ordner-liste .kat-inhalt { display: grid; gap: 6px; margin-left: 14px; padding-left: 10px; border-left: 2px solid var(--line); }
+.ordner-liste .kat-inhalt[hidden] { display: none; }
+.ordner-liste .kat-inhalt > button { padding: 9px 12px; background: color-mix(in srgb, var(--salbei) 16%, var(--card)); }
+.ordner-liste .kat-inhalt .neu input { min-width: 0; }
 .ordner-liste .neu input { flex: 1; font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
 .status { min-height: 1.2em; margin: 10px 0 0; font-size: 14px; color: var(--muted); }
 .status.fehler { color: var(--danger); }
@@ -716,3 +721,10 @@ button.db-kachel { display: flex; flex-direction: column; justify-content: flex-
   background: color-mix(in srgb, var(--salbei) 18%, transparent); }
 .ziehen-box strong { font-size: 26px; font-weight: 800; color: var(--text); }
 .ziehen-box span { font-size: 15px; color: var(--muted, var(--text)); max-width: 420px; line-height: 1.45; }
+
+/* ===== 1.22.0: POSTFIX-Zeile in Unterfenstern, Fundstellen der Suche ===== */
+.marke-leiste { display: flex; justify-content: space-between; align-items: center; padding: max(6px, env(safe-area-inset-top)) 14px 4px; border-bottom: 1px solid var(--line); }
+.marke-leiste .marke { display: flex; align-items: center; gap: 8px; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; padding: 4px 0; }
+.marke-leiste .icon-btn.hier { background: color-mix(in srgb, var(--salbei) 30%, var(--card)); }
+.marke-leiste + .top { padding-top: 6px; }
+.ar-fund { font-size: 12.5px; color: var(--muted); margin: 3px 0; padding: 4px 8px; border-left: 3px solid var(--salbei); overflow-wrap: anywhere; }
