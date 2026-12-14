@@ -741,6 +741,7 @@
 
   function openAblage() {
     ab.vorschlag = null;
+    ab.unterordner = null;
     ablageSicht(lokalerPc && !ab.datei ? 'pc' : 'vorschlag');
     status('');
     $('ab-pfad').textContent = '…';
@@ -847,19 +848,66 @@
     if (ab.wahlKat) zeigeKategorien(); else { ablageSicht('vorschlag'); zeigeZiel(); }
   });
 
-  function zeigeKategorien() {
+  // Vorhandene Unterordner je Kategorie: aus dem Archiv (Pfad Kategorie/Unterordner/Datei),
+  // am PC zusätzlich die echten Ordner vom Wächter, mit OneDrive-Verbindung auch von dort.
+  const unterSortiert = (set) => [...set].sort((x, y) => x.localeCompare(y, 'de', { sensitivity: 'base' }));
+  async function bekannteUnterordner() {
+    const m = {};
+    const dazu = (k, u) => { if (k && u && !u.startsWith('_')) (m[k] = m[k] || new Set()).add(u); };
+    if (lokalerPc) {
+      try {
+        const r = await fetch('/ablage/ordner', { cache: 'no-store' });
+        if (r.ok) { const j = await r.json(); if (j.ok) for (const [k, l] of Object.entries(j.ordner || {})) l.forEach((u) => dazu(k, u)); }
+      } catch (_) { /* älterer Wächter: nur aus dem Archiv */ }
+    }
+    let arch = window.Archiv && Archiv.aktuell();
+    if (!arch && lokalerPc && window.Archiv) { try { arch = await Archiv.aktualisieren(); } catch (_) {} }
+    for (const d of (arch && arch.dokumente) || []) {
+      const t = String(d.datei || '').split(/[\\/]/);
+      if (t.length >= 3) dazu(t[0], t[1]);
+    }
+    return m;
+  }
+  function zielWaehlen(kat, abs) {
+    ab.ziel = { kategorie: kat, absender: abs };
+    ablageSicht('vorschlag'); zeigeZiel(); status('');
+  }
+
+  async function zeigeKategorien() {
     ab.wahlKat = null;
     ablageSicht('wahl');
-    $('ab-wahl-titel').textContent = 'Kategorie wählen';
+    $('ab-wahl-titel').textContent = 'Ordner wählen';
     const liste = $('ab-liste');
     liste.innerHTML = '';
+    const reihen = {};
     for (const k of Classify.KATEGORIEN) {
+      const gruppe = document.createElement('div');
+      gruppe.className = 'kat-gruppe';
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = '📁 ' + k;
-      if (ab.ziel && ab.ziel.kategorie === k) b.classList.add('aktiv');
+      b.title = 'Unterordner wählen oder neu anlegen';
+      if (ab.ziel && ab.ziel.kategorie === k && !ab.ziel.absender) b.classList.add('aktiv');
       b.addEventListener('click', () => zeigeUnterordner(k));
-      liste.appendChild(b);
+      const unter = document.createElement('div');
+      unter.className = 'kat-unter';
+      gruppe.append(b, unter);
+      liste.appendChild(gruppe);
+      reihen[k] = unter;
+    }
+    if (!ab.unterordner) ab.unterordner = bekannteUnterordner();
+    const m = await ab.unterordner;
+    if (ab.wahlKat !== null || $('ab-wahl').hidden) return;
+    for (const [k, unter] of Object.entries(reihen)) {
+      for (const u of unterSortiert(m[k] || [])) {
+        const c = document.createElement('button');
+        c.type = 'button'; c.className = 'kat-chip';
+        c.textContent = u;
+        c.title = k + ' › ' + u;
+        if (ab.ziel && ab.ziel.kategorie === k && ab.ziel.absender === u) c.classList.add('aktiv');
+        c.addEventListener('click', () => zielWaehlen(k, u));
+        unter.appendChild(c);
+      }
     }
   }
 
@@ -868,10 +916,7 @@
     $('ab-wahl-titel').textContent = kat;
     const liste = $('ab-liste');
     liste.innerHTML = '';
-    const waehle = (abs) => {
-      ab.ziel = { kategorie: kat, absender: abs };
-      ablageSicht('vorschlag'); zeigeZiel(); status('');
-    };
+    const waehle = (abs) => zielWaehlen(kat, abs);
     // neuer Unterordner (vorbelegt mit dem erkannten Absender)
     const neu = document.createElement('div');
     neu.className = 'neu';
@@ -886,23 +931,25 @@
     direkt.textContent = '📂 Direkt in „' + kat + '“ (ohne Unterordner)';
     direkt.addEventListener('click', () => waehle(''));
     liste.append(neu, direkt);
-    if (!OneDrive.verbunden()) return;
     const laden = document.createElement('p');
     laden.className = 'muted'; laden.textContent = 'Ordner werden geladen …';
     liste.appendChild(laden);
-    try {
-      const namen = await OneDrive.ordner([kat]);
-      laden.remove();
-      if (ab.wahlKat !== kat) return;
-      for (const n of namen) {
-        const b = document.createElement('button');
-        b.type = 'button'; b.textContent = '📁 ' + n;
-        if (ab.ziel && ab.ziel.absender === n) b.classList.add('aktiv');
-        b.addEventListener('click', () => waehle(n));
-        liste.insertBefore(b, neu);
-      }
-    } catch (e) {
-      laden.textContent = e.code === 'login' ? 'Für die Ordnerliste bitte zuerst mit OneDrive verbinden.' : 'Ordner konnten nicht geladen werden.';
+    if (!ab.unterordner) ab.unterordner = bekannteUnterordner();
+    const namen = new Set((await ab.unterordner)[kat] || []);
+    let hinweis = '';
+    if (OneDrive.verbunden()) {
+      try { (await OneDrive.ordner([kat])).forEach((n) => namen.add(n)); }
+      catch (e) { if (!namen.size) hinweis = e.code === 'login' ? 'Für die Ordnerliste bitte zuerst mit OneDrive verbinden.' : 'Ordner konnten nicht geladen werden.'; }
+    }
+    if (ab.wahlKat !== kat) return;
+    laden.textContent = hinweis;
+    if (!hinweis) laden.remove();
+    for (const n of unterSortiert(namen)) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = '📁 ' + n;
+      if (ab.ziel && ab.ziel.kategorie === kat && ab.ziel.absender === n) b.classList.add('aktiv');
+      b.addEventListener('click', () => waehle(n));
+      liste.insertBefore(b, neu);
     }
   }
 

@@ -199,6 +199,12 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 }
 .ordner-liste button.aktiv { border-color: var(--accent); }
 .ordner-liste .neu { display: flex; gap: 8px; }
+.ordner-liste .kat-gruppe { display: grid; gap: 6px; }
+.ordner-liste .kat-unter { display: flex; flex-wrap: wrap; gap: 6px; padding-left: 26px; }
+.ordner-liste .kat-unter:empty { display: none; }
+.ordner-liste button.kat-chip { padding: 5px 11px; border-radius: 999px; font-size: 13.5px; min-height: 32px;
+  background: color-mix(in srgb, var(--salbei) 16%, var(--card)); }
+.ordner-liste button.kat-chip::before { content: '📁'; font-size: 12px; margin-right: -4px; }
 .ordner-liste .neu input { flex: 1; font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
 .status { min-height: 1.2em; margin: 10px 0 0; font-size: 14px; color: var(--muted); }
 .status.fehler { color: var(--danger); }
