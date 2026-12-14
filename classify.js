@@ -73,7 +73,7 @@
   }
   function schluessel(absender) { return (absender || '').toLowerCase().replace(/[^a-zäöüß0-9]/g, ''); }
 
-  function datum(text) {
+  function datum(text, ersatz) {
     const z = (n) => String(n).padStart(2, '0');
     const kandidaten = [];
     let m;
@@ -85,7 +85,7 @@
     kandidaten.sort((a, b) => (b.prio || 0) - (a.prio || 0) || a.pos - b.pos);
     const heute = new Date();
     const gueltig = kandidaten.find((k) => { const t = new Date(k.d); return !isNaN(t) && t <= new Date(heute.getTime() + 86400000 * 31) && t.getFullYear() > 2000; });
-    return gueltig ? gueltig.d : `${heute.getFullYear()}-${z(heute.getMonth() + 1)}-${z(heute.getDate())}`;
+    return gueltig ? gueltig.d : ersatz || `${heute.getFullYear()}-${z(heute.getMonth() + 1)}-${z(heute.getDate())}`;
   }
 
   function person(text) {
@@ -105,8 +105,9 @@
 
   function sauber(s) { return s.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim(); }
 
-  /** Vorschlag für eine Ablage: { kategorie, absender, datum, person, dateiname, gelernt } */
-  function vorschlag(text) {
+  /** Vorschlag für eine Ablage: { kategorie, absender, datum, person, dateiname, gelernt }
+   *  opt.datum: Datum, falls im Text keins steht (z. B. aus dem Namen einer hochgeladenen Datei) */
+  function vorschlag(text, opt) {
     text = text || '';
     let absender = '', kategorie = '';
     for (const [re, name, kat] of ABSENDER) if (re.test(text)) { absender = name; kategorie = kat; break; }
@@ -117,7 +118,7 @@
     const gelernt = lernSpeicher()[schluessel(absender)];
     if (gelernt) { kategorie = gelernt.kategorie; absender = gelernt.absender || absender; }
     absender = sauber(absender);
-    const d = datum(text), p = person(text);
+    const d = datum(text, opt && opt.datum), p = person(text);
     const teile = [d, absender ? absender.replace(/\s+/g, '-') : 'Brief', p].filter(Boolean);
     return { kategorie, absender, datum: d, person: p, dateiname: sauber(teile.join('_')) + '.pdf', gelernt: !!gelernt };
   }

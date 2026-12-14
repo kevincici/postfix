@@ -289,8 +289,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .sc-vorschau img { max-width: 100%; max-height: 62vh; background: #fff; box-shadow: 0 6px 24px rgba(46,48,51,.18); }
 .sc-leer { color: var(--muted); font-weight: 600; }
 
-/* Schmale Handys: vier Knöpfe unten passen nur ohne Beschriftung bei Galerie/Scanner */
-@media (max-width: 440px) {
+/* Schmale Handys: fünf Knöpfe unten passen nur ohne Beschriftung bei Galerie/Dateien/Scanner */
+@media (max-width: 560px) {
   #screen-home .bar { gap: 8px; padding-left: 10px; padding-right: 10px; }
   #screen-home .bar .btn-ghost span { display: none; }
   #screen-home .bar .btn-ghost { padding: 0 12px; }
@@ -698,3 +698,9 @@ button.db-kachel { display: flex; flex-direction: column; justify-content: flex-
   .db-k-pfeil::after { content: "›"; font-size: 16px; line-height: 1; }
   .db-karte { padding: 12px; }
 }
+
+/* ---------- Fertige Dateien hochladen ---------- */
+.ab-datei { margin: -4px 0 10px; padding: 8px 10px; border-radius: var(--radius); font-size: 14px; font-weight: 600;
+  background: color-mix(in srgb, var(--salbei) 22%, var(--card)); color: var(--text); overflow-wrap: anywhere; }
+body.datei-ziehen #screen-home .content { outline: 3px dashed var(--accent); outline-offset: -10px; border-radius: var(--radius);
+  background: color-mix(in srgb, var(--salbei) 18%, var(--bg)); }

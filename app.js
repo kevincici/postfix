@@ -610,7 +610,7 @@
     return doc.output('blob');
   }
 
-  $('btn-finish').addEventListener('click', () => openAblage());
+  $('btn-finish').addEventListener('click', () => { ab.datei = null; warteschlange.length = 0; openAblage(); });
   const direktAblage = () => !!(window.OneDrive && OneDrive.eingerichtet());
   function openTeilen() {
     $('pdf-name').value = defaultName();
@@ -667,7 +667,10 @@
   });
 
   /* ---------- In OneDrive ablegen: Vorschlag → Ja / anderer Ordner ---------- */
-  const ab = { vorschlag: null, ziel: null, erkannt: '', wahlKat: null };
+  // ab.datei: hochgeladene fertige Datei (statt gescannter Seiten), siehe „Fertige Dateien hochladen“
+  const ab = { vorschlag: null, ziel: null, erkannt: '', wahlKat: null, datei: null };
+  const warteschlange = [];
+  const quelleBlob = () => (ab.datei ? ab.datei.blob : buildPdf());
 
   // App läuft am PC vom Wächter → kann direkt in den Eingang speichern
   const lokalerPc = location.port === '47812';
@@ -684,8 +687,21 @@
     $('ab-aktionen').hidden = welche !== 'vorschlag';
     $('ab-aktionen-fertig').hidden = welche !== 'fertig' && welche !== 'verfolgen';
     $('ab-fuss').hidden = welche === 'fertig' || welche === 'verfolgen';
-    $('ab-titel').textContent = { fertig: 'Erledigt', verfolgen: 'Wird einsortiert …', pc: 'Speichern' }[welche] || (lokalerPc ? 'Ordner wählen' : 'In OneDrive ablegen');
+    $('ab-titel').textContent = { fertig: 'Erledigt', verfolgen: 'Wird einsortiert …', pc: 'Speichern' }[welche]
+      || (ab.datei ? 'Datei einordnen' : (lokalerPc ? 'Ordner wählen' : 'In OneDrive ablegen'));
     $('ab-teilen').textContent = lokalerPc ? 'Woanders speichern …' : 'Nur teilen / herunterladen';
+    // Hochgeladene Datei: welche, wie viele noch; teilen/woanders speichern ergibt keinen Sinn, dafür „Claude entscheiden lassen“
+    const d = ab.datei;
+    $('ab-datei').hidden = !d;
+    if (d) {
+      const gesamt = d.nr + warteschlange.length;
+      $('ab-datei').textContent = `📎 ${gesamt > 1 ? `Datei ${d.nr} von ${gesamt}: ` : ''}${d.name}`
+        + (d.seiten ? ` · ${d.seiten} ${d.seiten === 1 ? 'Seite' : 'Seiten'}` : '');
+    }
+    $('ab-teilen').hidden = !!d;
+    $('ab-claude').hidden = !(d && lokalerPc);
+    $('ab-abbrechen').textContent = d && warteschlange.length ? 'Überspringen' : 'Abbrechen';
+    $('ab-neu').textContent = d ? (warteschlange.length ? `Nächste Datei (${warteschlange.length} übrig)` : 'Fertig') : 'Neues Dokument';
   }
   const pfadText = (z) => [z.kategorie, z.absender].filter(Boolean).join(' › ');
   function zeigeZiel() {
@@ -700,18 +716,22 @@
   function status(t, fehler) { $('ab-status').textContent = t || ''; $('ab-status').classList.toggle('fehler', !!fehler); }
 
   function vorschlagBerechnen() {
-    const text = pages.map((p) => p.text || '').join('\n');
-    ab.vorschlag = Classify.vorschlag(text);
+    const d = ab.datei;
+    const text = d ? d.text : pages.map((p) => p.text || '').join('\n');
+    ab.vorschlag = Classify.vorschlag(text, d ? { datum: d.datum } : undefined);
     ab.erkannt = ab.vorschlag.absender;
     ab.ziel = { kategorie: ab.vorschlag.kategorie, absender: ab.vorschlag.absender };
-    $('ab-name').value = ab.vorschlag.dateiname;
+    // Hochgeladene Datei ohne erkannten Absender: eigenen Namen behalten (meist aussagekräftiger als „Datum_Brief“)
+    $('ab-name').value = d ? (ab.vorschlag.absender ? ab.vorschlag.dateiname.replace(/\.pdf$/i, '') : d.basis) + d.endung
+      : ab.vorschlag.dateiname;
     zeigeZiel();
     // Für „Teilen“ das PDF schon jetzt bauen: Das Teilen-Menü darf nur direkt nach dem Tippen aufgehen
-    ab.pdf = null;
-    if (!direktAblage()) setTimeout(() => { try { ab.pdf = buildPdf(); } catch (e) { console.warn(e); } }, 50);
+    ab.pdf = d ? d.blob : null;
+    if (!d && !direktAblage()) setTimeout(() => { try { ab.pdf = buildPdf(); } catch (e) { console.warn(e); } }, 50);
   }
 
   function ablageOcrStatus() {
+    if (ab.datei) return;      // hochgeladene Datei ist schon gelesen
     const offen = ocrPending();
     $('ab-ocr').textContent = offen ? `🔎 Text wird gelesen … noch ${offen} ${offen === 1 ? 'Seite' : 'Seiten'}` : '';
     $('ab-skip').hidden = !offen;
@@ -721,24 +741,88 @@
 
   function openAblage() {
     ab.vorschlag = null;
-    ablageSicht(lokalerPc ? 'pc' : 'vorschlag');
+    ablageSicht(lokalerPc && !ab.datei ? 'pc' : 'vorschlag');
     status('');
     $('ab-pfad').textContent = '…';
-    $('dlg-ablage').showModal();
-    ablageOcrStatus();
+    if (!$('dlg-ablage').open) $('dlg-ablage').showModal();
+    if (ab.datei) {
+      $('ab-ocr').textContent = ''; $('ab-skip').hidden = true;
+      $('ab-ja').disabled = $('ab-nein').disabled = false;
+      vorschlagBerechnen();
+    } else ablageOcrStatus();
   }
+
+  /* ---------- Fertige Dateien hochladen: lesen → Ordner-Vorschlag → Ja / anderer Ordner ---------- */
+  async function dateienStarten(files) {
+    const ok = files.filter(Dateien.unterstuetzt);
+    if (ok.length < files.length) toast(`${files.length - ok.length} Datei(en) übersprungen – nur PDF, Bilder und Word`);
+    if (!ok.length) return;
+    // läuft schon eine Reihe: hinten anstellen
+    if (ab.datei && $('dlg-ablage').open) { warteschlange.push(...ok); ablageSicht($('ab-fertig').hidden ? 'vorschlag' : 'fertig'); toast(`${ok.length} Datei(en) eingereiht`); return; }
+    warteschlange.length = 0;
+    warteschlange.push(...ok);
+    ab.datei = null;
+    naechsteDatei(0);
+  }
+  async function naechsteDatei(nr) {
+    const f = warteschlange.shift();
+    if (!f) { ab.datei = null; if ($('dlg-ablage').open) $('dlg-ablage').close(); return; }
+    if ($('dlg-ablage').open) $('dlg-ablage').close();
+    verfolgt = null;      // Anzeige der vorigen Datei nicht mehr nachführen
+    const gesamt = nr + 1 + warteschlange.length;
+    const kopf = gesamt > 1 ? `Datei ${nr + 1} von ${gesamt}: ` : '';
+    busy(true, kopf + 'wird gelesen …');
+    await nextFrame();
+    try {
+      const d = await Dateien.lesen(f, (t) => busy(true, kopf + t));
+      d.nr = nr + 1;
+      ab.datei = d;
+    } catch (e) {
+      busy(false);
+      console.error(e);
+      toast(`${f.name}: ${e.message}`);
+      return naechsteDatei(nr + 1);
+    }
+    busy(false);
+    openAblage();
+  }
+  const weiterOderFertig = () => { if (warteschlange.length) naechsteDatei(ab.datei ? ab.datei.nr : 0); else { ab.datei = null; $('dlg-ablage').close(); } };
+
+  $('in-dateien').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; dateienStarten(f); });
+  // Am PC: Dateien einfach auf die Startseite ziehen
+  const startseiteAktiv = () => $('screen-home').classList.contains('active');
+  const hatDateien = (e) => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+  document.addEventListener('dragover', (e) => {
+    if (!startseiteAktiv() || !hatDateien(e)) return;
+    e.preventDefault(); document.body.classList.add('datei-ziehen');
+  });
+  document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('datei-ziehen'); });
+  document.addEventListener('drop', (e) => {
+    document.body.classList.remove('datei-ziehen');
+    if (!startseiteAktiv() || !hatDateien(e)) return;
+    e.preventDefault();
+    dateienStarten([...e.dataTransfer.files]);
+  });
+  $('ab-claude').addEventListener('click', () => inDenEingang(null, null));
+  if (window.Dateien) setTimeout(() => { if (navigator.onLine !== false) Dateien.vorladen(); }, 4000);
 
   $('ab-skip').addEventListener('click', () => {
     pages.forEach((p) => { if (p.ocrState === 'run') { p.ocrToken = null; p.ocrState = 'fail'; } });
     updateOcrStatus();
   });
-  $('ab-abbrechen').addEventListener('click', () => $('dlg-ablage').close());
+  $('ab-abbrechen').addEventListener('click', () => {
+    if (ab.datei && warteschlange.length) return weiterOderFertig();   // „Überspringen“
+    warteschlange.length = 0; $('dlg-ablage').close();
+  });
   $('ab-teilen').addEventListener('click', () => {
     if (lokalerPc) return woandersSpeichern();
     $('dlg-ablage').close(); openTeilen();
   });
-  $('ab-schliessen').addEventListener('click', () => $('dlg-ablage').close());
-  $('ab-neu').addEventListener('click', () => { pages.length = 0; renderList(); $('dlg-ablage').close(); });
+  $('ab-schliessen').addEventListener('click', () => { warteschlange.length = 0; $('dlg-ablage').close(); });
+  $('ab-neu').addEventListener('click', () => {
+    if (ab.datei) return weiterOderFertig();
+    pages.length = 0; renderList(); $('dlg-ablage').close();
+  });
 
   // ----- Ordner wählen -----
   $('ab-nein').addEventListener('click', () => zeigeKategorien());
@@ -811,7 +895,8 @@
 
   function dateiname() {
     let n = ($('ab-name').value || ab.vorschlag.dateiname || defaultName()).replace(/[\\/:*?"<>|]+/g, '-').trim();
-    if (!/\.pdf$/i.test(n)) n += '.pdf';
+    const endung = ab.datei ? ab.datei.endung : '.pdf';
+    if (!n.toLowerCase().endsWith(endung)) n = n.replace(/\.pdf$/i, '') + endung;
     return n;
   }
 
@@ -819,7 +904,8 @@
     const name = nachAnmeldung ? nachAnmeldung.name : dateiname();
     const ziel = nachAnmeldung ? nachAnmeldung.ziel : ab.ziel;
     if (lokalerPc) return inDenEingang(name, ziel);
-    if (!direktAblage()) return teilenMitZiel(ziel, name);
+    // Hochgeladene Datei: ohne Anmeldung teilen (übersteht die Weiterleitung zu Microsoft nicht), Word immer über den Eingang
+    if (!direktAblage() || (ab.datei && (ab.datei.office || !OneDrive.verbunden()))) return teilenMitZiel(ziel, name);
     if (!OneDrive.verbunden()) {
       // Seiten sichern, dann zur Microsoft-Anmeldung – danach geht es automatisch weiter
       status('Weiter zur Microsoft-Anmeldung …');
@@ -831,7 +917,7 @@
     status('PDF wird erstellt …');
     await nextFrame();
     try {
-      const blob = buildPdf();
+      const blob = quelleBlob();
       status('Wird in OneDrive abgelegt …');
       const teile = [ziel.kategorie, ziel.absender].filter(Boolean);
       const item = await OneDrive.ablegen(teile, name, blob);
@@ -863,8 +949,8 @@
   }
   async function teilenMitZiel(ziel, name) {
     let blob = ab.pdf;
-    if (!blob) { status('PDF wird erstellt …'); await nextFrame(); blob = buildPdf(); }
-    const file = new File([blob], zielDateiname(ziel, name), { type: 'application/pdf' });
+    if (!blob) { status('PDF wird erstellt …'); await nextFrame(); blob = quelleBlob(); }
+    const file = new File([blob], zielDateiname(ziel, name), { type: ab.datei ? ab.datei.mime : 'application/pdf' });
     try {
       if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: name });
       else herunterladen(blob, file.name);
@@ -893,26 +979,29 @@
 
   // ziel = null: Claude entscheidet. Sonst bestätigter Ordner (der Wächter legt genau dorthin).
   async function inDenEingang(name, ziel) {
-    const knoepfe = ['ab-pc-eingang', 'ab-pc-selbst', 'ab-ja', 'ab-nein'];
+    const knoepfe = ['ab-pc-eingang', 'ab-pc-selbst', 'ab-ja', 'ab-nein', 'ab-claude'];
     knoepfe.forEach((k) => { $(k).disabled = true; });
-    status('PDF wird erstellt …');
+    const datei = ab.datei;
+    status(datei ? 'Wird übertragen …' : 'PDF wird erstellt …');
     await nextFrame();
     try {
-      const blob = buildPdf();
-      const dateiName = ziel ? zielDateiname(ziel, name) : zeitName();
+      const blob = quelleBlob();
+      // „Claude entscheidet“ bei hochgeladener Datei: Originalname behalten, hilft beim Sortieren
+      const dateiName = ziel ? zielDateiname(ziel, name) : (datei ? datei.basis + datei.endung : zeitName());
       status('Wird im Eingang gespeichert …');
-      const r = await fetch('/ablage?name=' + encodeURIComponent(dateiName), { method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: blob });
+      const r = await fetch('/ablage?name=' + encodeURIComponent(dateiName), { method: 'POST', headers: { 'Content-Type': datei ? datei.mime : 'application/pdf' }, body: blob });
       const j = await r.json();
       if (!j.ok) throw new Error(j.fehler || 'Speichern fehlgeschlagen');
       if (ziel && ab.vorschlag && (ab.vorschlag.kategorie !== ziel.kategorie || ab.vorschlag.absender !== ziel.absender)) {
         Classify.merken(ab.erkannt, ziel.kategorie, ziel.absender);
       }
       status('');
-      const seitenZahl = pages.length;
-      pages.length = 0; renderList();          // sicher im Eingang → Seiten leeren
+      const seitenZahl = datei ? 0 : pages.length;
+      if (!datei) { pages.length = 0; renderList(); }          // sicher im Eingang → Seiten leeren
       verfolgen(j.name, !!ziel, seitenZahl);
     } catch (e) {
-      status((e.message === 'Failed to fetch' ? 'Der Wächter antwortet nicht.' : e.message) + ' – nichts gespeichert, die Seiten bleiben erhalten.', true);
+      status((e.message === 'Failed to fetch' ? 'Der Wächter antwortet nicht.' : e.message)
+        + (datei ? ' – nichts gespeichert.' : ' – nichts gespeichert, die Seiten bleiben erhalten.'), true);
     } finally {
       knoepfe.forEach((k) => { $(k).disabled = false; });
     }

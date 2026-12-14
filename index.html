@@ -46,6 +46,7 @@
         <h2>Neues Dokument</h2>
         <p><b>Fotografieren:</b> Blatt auf einen dunklen Untergrund legen und von oben aufnehmen – POSTFIX findet die Ränder und zieht es gerade.</p>
         <p><b>Scanner:</b> am PC mit dem angeschlossenen Scanner scannen – Flachbett oder Einzug, Farbe, Graustufen oder Schwarzweiß.</p>
+        <p><b>Dateien:</b> schon gespeicherte PDFs, Bilder oder Word-Dateien hochladen (oder hierher ziehen) – POSTFIX schlägt den Ordner vor und legt sie in die Post.</p>
       </div>
 
       <ul id="pages" class="pages" aria-label="Seiten"></ul>
@@ -56,6 +57,11 @@
         <input id="in-gallery" type="file" accept="image/*" multiple hidden>
         <svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z M4 15l4-4 4 4 3-3 5 5" /></svg>
         <span>Galerie</span>
+      </label>
+      <label class="btn btn-ghost" title="Fertige Dateien hochladen (PDF, Bilder, Word) – POSTFIX schlägt den Ordner vor">
+        <input id="in-dateien" type="file" accept=".pdf,application/pdf,image/*,.doc,.docx,.rtf,.odt" multiple hidden>
+        <svg viewBox="0 0 24 24"><path d="M6 2h8l5 5v15H6z M13 2v6h6 M12 18v-7 M9 14l3-3 3 3"/></svg>
+        <span>Dateien</span>
       </label>
       <button id="btn-shutter" class="btn btn-shutter" title="Fotografieren (Kamera)">
         <span class="shutter-ring"></span>
@@ -444,6 +450,7 @@
   <!-- ===== In OneDrive ablegen (mit Ordner-Vorschlag) ===== -->
   <dialog id="dlg-ablage" class="sheet">
     <h2 id="ab-titel">In OneDrive ablegen</h2>
+    <p class="ab-datei" id="ab-datei" hidden></p>
     <p class="ocr-line" id="ab-ocr"></p>
     <button type="button" id="ab-skip" class="link-btn small" hidden>Nicht warten – ohne Suchtext</button>
 
@@ -515,6 +522,7 @@
     </div>
     <div class="sheet-foot" id="ab-fuss">
       <button type="button" id="ab-teilen" class="link-btn small">Nur teilen / herunterladen</button>
+      <button type="button" id="ab-claude" class="link-btn small" hidden>Claude entscheiden lassen</button>
       <button type="button" id="ab-abbrechen" class="link-btn small">Abbrechen</button>
     </div>
   </dialog>
@@ -528,6 +536,7 @@
   <script src="ocr.js"></script>
   <script src="config.js"></script>
   <script src="classify.js"></script>
+  <script src="dateien.js"></script>
   <script src="onedrive.js"></script>
   <script src="weg.js"></script>
   <script src="archiv.js"></script>
