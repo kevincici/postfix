@@ -753,11 +753,13 @@
   }
 
   /* ---------- Fertige Dateien hochladen: lesen → Ordner-Vorschlag → Ja / anderer Ordner ---------- */
+  let liestGerade = false;
   async function dateienStarten(files) {
     const ok = files.filter(Dateien.unterstuetzt);
     if (ok.length < files.length) toast(`${files.length - ok.length} Datei(en) übersprungen – nur PDF, Bilder und Word`);
     if (!ok.length) return;
     // läuft schon eine Reihe: hinten anstellen
+    if (liestGerade) { warteschlange.push(...ok); toast(`${ok.length} Datei(en) eingereiht`); return; }
     if (ab.datei && $('dlg-ablage').open) { warteschlange.push(...ok); ablageSicht($('ab-fertig').hidden ? 'vorschlag' : 'fertig'); toast(`${ok.length} Datei(en) eingereiht`); return; }
     warteschlange.length = 0;
     warteschlange.push(...ok);
@@ -772,6 +774,7 @@
     const gesamt = nr + 1 + warteschlange.length;
     const kopf = gesamt > 1 ? `Datei ${nr + 1} von ${gesamt}: ` : '';
     busy(true, kopf + 'wird gelesen …');
+    liestGerade = true;
     await nextFrame();
     try {
       const d = await Dateien.lesen(f, (t) => busy(true, kopf + t));
@@ -782,25 +785,38 @@
       console.error(e);
       toast(`${f.name}: ${e.message}`);
       return naechsteDatei(nr + 1);
-    }
+    } finally { liestGerade = false; }
     busy(false);
     openAblage();
   }
   const weiterOderFertig = () => { if (warteschlange.length) naechsteDatei(ab.datei ? ab.datei.nr : 0); else { ab.datei = null; $('dlg-ablage').close(); } };
 
   $('in-dateien').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; dateienStarten(f); });
-  // Am PC: Dateien einfach auf die Startseite ziehen
-  const startseiteAktiv = () => $('screen-home').classList.contains('active');
+  // Am PC: Dateien von überall in die App ziehen (Explorer, Desktop, Mail-Anhang …)
   const hatDateien = (e) => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+  const zielFlaeche = $('ziehen-flaeche');
+  // Kontoauszüge haben ihr eigenes Ablagefeld; andere offene Fenster nicht stören
+  const eigenesZiel = () => $('screen-konto').classList.contains('active')
+    || [...document.querySelectorAll('dialog[open]')].some((d) => d.id !== 'dlg-ablage');
+  const flaeche = (an) => {
+    document.body.classList.toggle('datei-ziehen', an);
+    zielFlaeche.hidden = !an;
+    if (zielFlaeche.showPopover) { try { an ? zielFlaeche.showPopover() : zielFlaeche.hidePopover(); } catch (_) {} }
+  };
   document.addEventListener('dragover', (e) => {
-    if (!startseiteAktiv() || !hatDateien(e)) return;
-    e.preventDefault(); document.body.classList.add('datei-ziehen');
+    if (!hatDateien(e)) return;
+    e.preventDefault();                       // sonst öffnet der Browser die Datei selbst
+    if (eigenesZiel()) { e.dataTransfer.dropEffect = e.target.closest && e.target.closest('#ka-ablage') ? 'copy' : 'none'; return; }
+    e.dataTransfer.dropEffect = 'copy';
+    if (zielFlaeche.hidden) flaeche(true);
   });
-  document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('datei-ziehen'); });
+  document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) flaeche(false); });
+  document.addEventListener('dragend', () => flaeche(false));
   document.addEventListener('drop', (e) => {
-    document.body.classList.remove('datei-ziehen');
-    if (!startseiteAktiv() || !hatDateien(e)) return;
+    flaeche(false);
+    if (!hatDateien(e)) return;
     e.preventDefault();
+    if (eigenesZiel()) return;
     dateienStarten([...e.dataTransfer.files]);
   });
   $('ab-claude').addEventListener('click', () => inDenEingang(null, null));

@@ -46,7 +46,7 @@
         <h2>Neues Dokument</h2>
         <p><b>Fotografieren:</b> Blatt auf einen dunklen Untergrund legen und von oben aufnehmen – POSTFIX findet die Ränder und zieht es gerade.</p>
         <p><b>Scanner:</b> am PC mit dem angeschlossenen Scanner scannen – Flachbett oder Einzug, Farbe, Graustufen oder Schwarzweiß.</p>
-        <p><b>Dateien:</b> schon gespeicherte PDFs, Bilder oder Word-Dateien hochladen (oder hierher ziehen) – POSTFIX schlägt den Ordner vor und legt sie in die Post.</p>
+        <p><b>Dateien:</b> schon gespeicherte PDFs, Bilder oder Word-Dateien hochladen oder einfach mit der Maus in die App ziehen – POSTFIX schlägt den Ordner vor und legt sie in die Post.</p>
       </div>
 
       <ul id="pages" class="pages" aria-label="Seiten"></ul>
@@ -527,6 +527,13 @@
     </div>
   </dialog>
 
+  <div id="ziehen-flaeche" class="ziehen-flaeche" popover="manual" hidden aria-hidden="true">
+    <div class="ziehen-box">
+      <svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>
+      <strong>Hier loslassen</strong>
+      <span>POSTFIX liest die Dateien und schlägt dir den Ordner vor.<br>PDF, Bilder und Word – auch mehrere auf einmal.</span>
+    </div>
+  </div>
   <div id="busy" class="busy" hidden><div class="spinner"></div><p id="busy-text">Einen Moment …</p></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
