@@ -11,12 +11,24 @@
   const PDF = /\.pdf$/i, BILD = /\.(jpe?g|png|webp|gif|bmp)$/i, OFFICE = /\.(docx?|rtf|odt)$/i;
   let pdfjsPromise = null;
 
+  async function alsSkript(name) {
+    const r = await fetch(BASE + name);
+    if (!r.ok) throw new Error(name + ': ' + r.status);
+    return URL.createObjectURL(new Blob([await r.text()], { type: 'text/javascript' }));
+  }
+
   function pdfjs() {
     if (!pdfjsPromise) {
       pdfjsPromise = import(BASE + 'pdf.min.mjs').then((lib) => {
         lib.GlobalWorkerOptions.workerSrc = BASE + 'pdf.worker.min.mjs';
         return lib;
-      }).catch((e) => { pdfjsPromise = null; throw e; });
+      }).catch(async () => {
+        // Ein Server, der .mjs nicht als JavaScript ausliefert (z. B. ein älterer Wächter),
+        // lässt den Browser das Modul ablehnen → Datei selbst holen und als JavaScript laden.
+        const lib = await import(await alsSkript('pdf.min.mjs'));
+        lib.GlobalWorkerOptions.workerSrc = await alsSkript('pdf.worker.min.mjs');
+        return lib;
+      }).catch((e) => { pdfjsPromise = null; throw new Error('PDF-Leser konnte nicht geladen werden (' + e.message + ')'); });
     }
     return pdfjsPromise;
   }
