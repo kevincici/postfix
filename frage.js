@@ -31,8 +31,33 @@
   ];
   const stamm = (w) => w.length > 5 ? w.replace(/(ungen|ung|en|er|es|e|n|s)$/, '') : w.replace(/(n|s)$/, '');
 
+  // Fragen auf Kroatisch: Schlüsselwörter ins Deutsche übertragen, damit die Zerlegung unten sie versteht
+  const HR_SAETZE = [
+    [/ove godine|ovu godinu|ovoj godini/g, 'dieses jahr'], [/prošle godine|prošlu godinu|prošloj godini|lani/g, 'letztes jahr'],
+    [/ovaj mjesec|ovog mjeseca|ovom mjesecu/g, 'diesen monat'], [/prošli mjesec|prošlog mjeseca|prošlom mjesecu/g, 'letzten monat'],
+    [/mjesečno|po mjesecu|na mjesec|svaki mjesec/g, 'im monat'], [/koliko puta|koliko ima/g, 'wie viele'], [/do kada/g, 'bis wann'],
+  ];
+  const HR_WORT = [
+    [/^koliko$/, 'wie viel'], [/^(plati[otl]?[aio]?|plaćen[oa]?|plaćam|platiti|uplati[olt]?[aio]?)$/, 'bezahlt'],
+    [/^(košta|koštao|koštala|koštalo|koštaju|koštali|trošak|troškovi)$/, 'kostet'], [/^(potroši[ol]?[aio]?|potrošeno)$/, 'ausgegeben'],
+    [/^(zaradi[ol]?[aio]?|primi[ol]?[aio]?|dobi[ol]?[aio]?|primljeno|prihod[ia]?)$/, 'bekommen'], [/^plać[aeu]$/, 'gehalt'],
+    [/^(rok|roka|rokovi|rokova|rokove)$/, 'fristen'], [/^(istječe|istječu|ističe|ističu|isteći)$/, 'läuft ab'], [/^uskoro$/, 'bald'],
+    [/^(jamstv[oau]|garancij[aeu])$/, 'garantie'], [/^struj[aeuom]*$/, 'strom'], [/^vrtić[aue]?$/, 'kita'], [/^mobitel[a]?$/, 'handy'],
+    [/^(stanarin[aeu]|najam|najamnin[aeu])$/, 'miete'], [/^stan[a]?$/, 'wohnung'], [/^(liječnik[a]?|doktor[a]?)$/, 'arzt'],
+    [/^ljekarn[aeu]$/, 'apotheke'], [/^osiguranj[aeu]$/, 'versicherung'], [/^pretplat[aeu]$/, 'abo'], [/^porez[ia]?$/, 'steuer'],
+    [/^(djec[aeu]|škol[aeu])$/, 'kinder'], [/^račun[ai]?$/, 'rechnung'], [/^(pism[oa]|dokument[ia]?)$/, 'brief'], [/^ukupno$/, 'insgesamt'],
+    [/^siječ/, 'januar'], [/^veljač/, 'februar'], [/^ožuj/, 'märz'], [/^trav/, 'april'], [/^svib/, 'mai'], [/^lip[an]/, 'juni'],
+    [/^srp[an]/, 'juli'], [/^kolovoz/, 'august'], [/^ruj[an]/, 'september'], [/^listopad/, 'oktober'], [/^studen/, 'november'], [/^prosin/, 'dezember'],
+    [/^(je|sam|smo|si|su|za|u|na|od|do|i|ili|li|što|sto|koji|koja|koje|kada|kad|gdje|me|mi|moj|moja|moje|sve|svi|ima|imam|bilo|bio|bila|nam|pokaži|prikaži|molim|ove|ovaj|ova|ovo|godine|godina|godinu|mjesec|mjeseca|mjesecu|se|to|ti|mene)$/, ''],
+  ];
+  function hrNachDe(q) {
+    if (!/[čćšžđ]|\b(koliko|koji|koje|kada|platio|platila|rok|rokovi|jamstvo|vrtić|struja|godine)\b/.test(q)) return q;
+    HR_SAETZE.forEach(([re, de]) => { q = q.replace(re, de); });
+    return q.split(' ').map((w) => { const r = HR_WORT.find(([re]) => re.test(w)); return r ? r[1] : w; }).join(' ');
+  }
+
   function zerlegen(frage, D) {
-    const q = frage.toLowerCase().replace(/[?!.,;:]/g, ' ').replace(/\s+/g, ' ').trim();
+    const q = hrNachDe(frage.toLowerCase().replace(/[?!.,;:]/g, ' ').replace(/\s+/g, ' ').trim()).replace(/[?!.,;:]/g, ' ').replace(/\s+/g, ' ').trim();
     const jetzt = new Date(), jahrJetzt = jetzt.getFullYear();
     let jahr = null, monat = null;
     const jm = /\b(20\d{2})\b/.exec(q);

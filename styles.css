@@ -260,6 +260,10 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 
 /* ---------- Archiv ---------- */
 .top-rechts { display: flex; align-items: center; gap: 6px; }
+/* Sprache DE | HR */
+.sprache { display: inline-flex; padding: 2px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); cursor: pointer; font: inherit; }
+.sprache span { font-size: 12px; font-weight: 800; letter-spacing: .04em; padding: 4px 8px; border-radius: 999px; color: var(--muted); }
+.sprache span.aktiv { background: var(--accent); color: #fff; }
 .ar-suchleiste { padding: 0 16px 6px; }
 .ar-suchleiste input { width: 100%; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line);
   background: var(--card); color: var(--text); font: inherit; font-size: 16px; }
