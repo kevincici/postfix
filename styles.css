@@ -737,3 +737,17 @@ button.db-kachel { display: flex; flex-direction: column; justify-content: flex-
 .brand h1 { color: var(--text); }
 .btn-primary { box-shadow: inset 0 1px rgba(255, 255, 255, .28); }
 .fh-zahl.rot { background: var(--danger); color: var(--accent-ink); }
+/* Handy: Kopfzeile passt immer ganz aufs Display (Kontoauszüge, Dashboard, Suche bleiben sichtbar) */
+@media (max-width: 560px) {
+  #screen-home > .top { padding-left: 12px; padding-right: 8px; gap: 6px; }
+  #screen-home .brand { gap: 8px; min-width: 0; }
+  #screen-home .brand img { width: 32px; height: 32px; }
+  #screen-home .brand h1 { font-size: 15px; letter-spacing: .06em; line-height: 1.25; }
+  #screen-home .brand h1 .version { display: block; width: max-content; margin: 2px 0 0; padding: 0 6px; font-size: 10px; }
+  #screen-home .top-rechts { gap: 0; flex: none; }
+  #screen-home .sprache { margin-right: 2px; }
+  #screen-home .sprache span { padding: 4px 6px; }
+  #screen-home .pill { position: absolute; left: 12px; top: calc(100% - 4px); }
+  #screen-home > .top { position: relative; }
+  #screen-home .pill.ok { display: none; }   /* nur melden, wenn etwas nicht bereit ist */
+}
