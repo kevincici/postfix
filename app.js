@@ -433,7 +433,7 @@
     const zoom = 3 * geom.k, size = c.width / zoom;
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(editing.original, x - size / 2, y - size / 2, size, size, 0, 0, c.width, c.height);
-    ctx.strokeStyle = '#4B5320'; ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#a3b899'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(60, 48); ctx.lineTo(60, 72); ctx.moveTo(48, 60); ctx.lineTo(72, 60); ctx.stroke();
   }
 
